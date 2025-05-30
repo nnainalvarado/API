@@ -89,6 +89,13 @@ def administrar_usuarios(request):
             except usuarios.DoesNotExist:
                 mensaje = "El usuario no existe."
 
+        elif "cambiar_estado" in request.POST:
+            id_usuario = request.POST.get("id_usuario")
+            usuario = get_object_or_404(usuarios, id=id_usuario)
+            usuario.estado = not usuario.estado
+            usuario.save()
+            mensaje = f"Usuario {'habilitado' if usuario.estado else 'deshabilitado'}."
+
 
     usuarios_lista = usuarios.objects.all()
     return render(request, "usuarios.html", {"usuarios": usuarios_lista, "mensaje": mensaje, "roles": roles})

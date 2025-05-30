@@ -77,8 +77,11 @@
                         <td><input type="text" name="rol" value="{{ usuario.rol.nombre }}"readonly></td>
                         <td>{{ usuario.estado|yesno:"Activo,Desactivo" }}</td>
                         <td>
+                            <input type="hidden" name="id_usuario" value="{{ usuario.id }}">
                             <button type="submit" name="actualizar" value="{{ usuario.rut_usuario }}" class="btn btn-warning btn-sm">Actualizar</button>
-                            <button type="button" class="btn btn-danger btn-sm" disabled>Deshabilitar</button>
+                            <button type="submit" name="cambiar_estado" class="btn btn-sm {% if usuario.estado %}btn-danger{% else %}btn-success{% endif %}">
+                                {% if usuario.estado %}Deshabilitar{% else %}Habilitar{% endif %}
+                            </button>
                         </td>
                     </form>
                 </tr>
