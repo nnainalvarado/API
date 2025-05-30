@@ -41,6 +41,9 @@ def administrarRol(request):
             r.save()
             mensaje = "Rol actualizado exitosamente."
 
+        elif "asignar" in request.Post: 
+            id_rol = request.POST.get("")
+
     roles_lista = rol.objects.all()
     return render(request, "roles.html", {"rol": roles_lista, "mensaje": mensaje})
 
