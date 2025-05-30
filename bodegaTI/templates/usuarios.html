@@ -16,7 +16,8 @@
             <div class="alert alert-info">{{ mensaje }}</div>
         {% endif %}
 
-        <form method="POST">
+        <div class="form-container">
+            <form method="POST">
             {% csrf_token %}
             <h4>Ingresar Usuario</h4>
             <input type="text" name="rut_usuario" placeholder="RUT" required>
@@ -34,15 +35,18 @@
             <br>
             <button type="submit" name="crear" class="btn btn-primary btn-sm">Crear</button>
         </form>
+        </div>
 
         <hr>
 
-        <form method="POST">
-            {% csrf_token %}
-            <h4>Buscar Usuario</h4>
-            <input type="text" name="buscar_rut" placeholder="Buscar por RUT">
-            <button type="submit" name="buscar" class="btn btn-info btn-sm">Buscar</button>
-        </form>
+        <div class="form-container">
+            <form method="POST">
+                {% csrf_token %}
+                <h4>Buscar Usuario</h4>
+                <input type="text" name="buscar_rut" placeholder="Buscar por RUT">
+                <button type="submit" name="buscar" class="btn btn-info btn-sm">Buscar</button>
+            </form>
+        </div>
 
         <hr>
 
@@ -72,10 +76,15 @@
                         <td><input type="number" name="telefono" value="{{ usuario.telefono }}"></td>
                         <td><input type="text" name="rol" value="{{ usuario.rol.nombre }}"readonly></td>
                         <td>{{ usuario.estado|yesno:"Activo,Desactivo" }}</td>
+                        <td>
+                            <button type="submit" name="actualizar" value="{{ usuario.rut_usuario }}" class="btn btn-warning btn-sm">Actualizar</button>
+                            <button type="button" class="btn btn-danger btn-sm" disabled>Deshabilitar</button>
+                        </td>
                     </form>
                 </tr>
                 {% endfor %}
             </tbody>    
+            
         </table>
     </body>
 </html>

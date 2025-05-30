@@ -1,0 +1,79 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Registrarse</title>
+    <link rel="stylesheet" href="{% static 'css/login.css' %}">
+    
+</head>
+<body>
+    <div class="container">
+        <div class="form-container login-container">
+            <form method="POST" action="{% url 'registrarse' %}">
+                {% csrf_token %}
+                <h1>Registro</h1>
+                <div class="input-container">
+                    <input type="text" name="rut_usuario" id="rut_usuario" placeholder=" " required>
+                    <label for="rut_usuario">Rut</label>
+                </div>
+                <div class="input-container">    
+                    <input type="text" name="nombre" placeholder="" required>
+                    <label for="nombre">Nombre</label>
+                </div>
+                <div class="input-container">   
+                     <input type="text" name="apellido" placeholder="" required>
+                     <label for="apellido">Apellido</label>
+                </div>
+                <div class="input-container">    
+                    <input type="email" name="correo" placeholder="" required>
+                    <label for="correo">Correo Electronico</label>
+                </div>
+                <div class="input-container">   
+                    <input type="number" name="numero" placeholder="" required> 
+                    <label for="numero">Teléfono</label>
+                </div>
+                <div class="input-container">    
+                    <input type="password" name="contraseña" placeholder="" required>
+                    <label for="contraseña">Contraseña</label>
+                </div>
+                
+                <div class="input-container">
+                    <select name="rol" required>
+                        <option value="" disabled selected>Seleccione un rol</option>
+                        {% for r in roles %}
+                        <option value="{{ r.id }}">{{ r.nombre }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <button type="submit">Registrarse</button>
+                <span>¿Ya tienes cuenta? <a href="{% url 'login' %}">Inicia Sesión</a></span>
+            </form>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    {% if success %}
+    <script>
+        Swal.fire({
+            icon: 'success',
+            title: '¡Registro exitoso!',
+            text: 'El usuario se registró correctamente.',
+            confirmButtonText: 'Aceptar'
+        }).then(() => {
+            window.location.href = "{% url 'login' %}";
+        });
+    </script>
+    {% elif error %}
+    <script>
+        Swal.fire({
+            icon: 'error',
+            title: 'Error',
+            text: '{{ error }}',
+            confirmButtonText: 'Aceptar'
+        });
+    </script>
+    {% endif %}
+</body>
+</html>

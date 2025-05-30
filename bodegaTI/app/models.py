@@ -1,4 +1,5 @@
 from django.db import models
+from django.contrib.auth.hashers import make_password, check_password
 
 class rol(models.Model):
     nombre=models.CharField(max_length=20)
@@ -8,16 +9,23 @@ class rol(models.Model):
         db_table= "rol"
 
 class usuarios(models.Model):
-    rut_usuario=models.CharField(max_length=12)
-    nombre=models.CharField(max_length=20)
-    apellido=models.CharField(max_length=20)
-    correo=models.EmailField(max_length=50)
-    telefono=models.IntegerField()
-    rol=models.ForeignKey(rol, on_delete=models.CASCADE)
-    estado=models.BooleanField(default=True)
+    rut_usuario = models.CharField(max_length=12)
+    contraseña = models.CharField(max_length=128)
+    nombre = models.CharField(max_length=20)
+    apellido = models.CharField(max_length=20)
+    correo = models.EmailField(max_length=50)
+    telefono = models.IntegerField()
+    rol = models.ForeignKey(rol, on_delete=models.CASCADE)
+    estado = models.BooleanField(default=True)
+
+    def set_password(self, raw_password):
+        self.contraseña = make_password(raw_password)
+
+    def check_password(self, raw_password):
+        return check_password(raw_password, self.contraseña)
 
     class Meta:
-        db_table= "usuarios"
+        db_table = "usuarios"
 
 class codigoBarras(models.Model):
     codigo_barras_id = models.IntegerField(primary_key=True)

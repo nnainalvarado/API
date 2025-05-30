@@ -24,4 +24,10 @@ urlpatterns = [
     path('inicio/', v.inicio, name='inicio'),
     path('rol/', v.administrarRol, name='rol'),
     path('usuarios/', v.administrar_usuarios, name='usuarios'),
+    path('login/', v.login, name="login"),
+    path("registrarse/", v.registrarse , name="registrarse"),
+    path("recuperar_contraseña/", v.recuperar_contraseña, name="recuperar_contraseña"),
+    path('recuperar/', v.recuperar_contraseña, name='recuperar'),
+
+
 ]
