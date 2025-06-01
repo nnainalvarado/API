@@ -53,6 +53,50 @@
                     <td><input type="text" name="permisos" value="{{ roles.permisos }}"></td>
                     <td></td>
                 </form>
+
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+
+<hr>
+<h4>Asignar Roles</h4>
+<table class="table table-bordered">
+    <thead>
+        <tr>
+            <th>Nombre</th> 
+            <th>Roles actuales</th> 
+            <th>Agregar rol</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for usuario in usuarios %}
+        <tr>
+        <td>{{ usuario.username }}</td>
+                <td>
+                    {% for r in usuario.roles %}
+                        <form method="POST" style="display:inline;">
+                            {% csrf_token %}
+                            {{ r.nombre }}
+                            <button type="submit" name="desasignar" value="{{ usuario.id }}|{{ r.id }}" class="btn btn-sm btn-outline-danger ml-1" title="Desasignar rol">x</button>
+                        </form>
+                    {% empty %}
+                        <em>Sin roles asignados</em>
+                    {% endfor %}
+                </td>
+                <td>
+                    <form method="POST" class="form-inline">
+                        {% csrf_token %}
+                        <select name="rol_id" class="form-control form-control-sm mr-2" required>
+                            <option value="" selected disabled>Seleccione un rol</option>
+                            {% for r in rol %}
+                            <option value="{{ r.id }}">{{ r.nombre }}</option>
+                            {% endfor %}
+                        </select>
+                        <input type="hidden" name="usuario_id" value="{{ usuario.id }}">
+                        <button type="submit" name="asignar" class="btn btn-success btn-sm">Asignar</button>
+                    </form>
+                </td>
             </tr>
             {% endfor %}
         </tbody>

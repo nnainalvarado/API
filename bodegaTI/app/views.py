@@ -10,6 +10,8 @@ import random
 import string
 from django.core.mail import send_mail
 from django.shortcuts import render
+from django.contrib.auth.models import User, Group
+from django.shortcuts import get_object_or_404
 
 def inicio(request):
    
@@ -41,8 +43,23 @@ def administrarRol(request):
             r.save()
             mensaje = "Rol actualizado exitosamente."
 
-        elif "asignar" in request.Post: 
-            id_rol = request.POST.get("")
+        elif 'asignar' in request.POST:
+            usuario_id = request.POST.get('usuario_id')
+            rol_id = request.POST.get('rol_id')
+            user = get_object_or_404(User, id=usuario_id)
+            role = get_object_or_404(Group, id=rol_id)
+            user.groups.add(role)
+            user.save()
+            mensaje = f"Rol '{role.name}' asignado a {user.username} correctamente."
+
+        elif 'desasignar' in request.POST:
+            value = request.POST.get('desasignar')
+            usuario_id, rol_id = value.split('|')
+            user = get_object_or_404(User, id=usuario_id)
+            role = get_object_or_404(Group, id=rol_id)
+            user.groups.remove(role)
+            user.save()
+            mensaje = f"Rol '{role.name}' desasignado de {user.username} correctamente."
 
     roles_lista = rol.objects.all()
     return render(request, "roles.html", {"rol": roles_lista, "mensaje": mensaje})
