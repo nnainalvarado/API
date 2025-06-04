@@ -6,7 +6,6 @@
     <title>Administrar Roles</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="{% static 'css/roles.css' %}">
-
 </head>
 <body class="container mt-4">
     <a href="{% url 'inicio' %}" class="btn btn-secondary volver-atras">← Volver al Inicio</a>
@@ -16,6 +15,7 @@
         <div class="alert alert-info">{{ mensaje }}</div>
     {% endif %}
 
+    <!-- Formulario para crear un nuevo rol -->
     <form method="POST">
         {% csrf_token %}
         <h4>Ingresar Rol</h4>
@@ -26,6 +26,7 @@
 
     <hr>
 
+    <!-- Formulario para buscar un rol -->
     <form method="POST">
         {% csrf_token %}
         <h4>Buscar Rol</h4>
@@ -35,6 +36,7 @@
 
     <hr>
 
+    <!-- Lista de roles existentes -->
     <h4>Lista de Roles</h4>
     <table class="table table-bordered">
         <thead>
@@ -45,55 +47,60 @@
             </tr>
         </thead>
         <tbody>
-            {% for roles in rol %}
+            {% for r in rol %}
             <tr>
                 <form method="POST">
                     {% csrf_token %}
-                    <td><input type="text" name="nombre" value="{{ roles.nombre }}"></td>
-                    <td><input type="text" name="permisos" value="{{ roles.permisos }}"></td>
-                    <td></td>
+                    <td><input type="text" name="nombre" value="{{ r.nombre }}"></td>
+                    <td><input type="text" name="permisos" value="{{ r.permisos }}"></td>
+                    <td><!-- Puedes agregar botones para editar/eliminar aquí --></td>
                 </form>
-
             </tr>
             {% endfor %}
         </tbody>
     </table>
 
-<hr>
-<h4>Asignar Roles</h4>
-<table class="table table-bordered">
-    <thead>
-        <tr>
-            <th>Nombre</th> 
-            <th>Roles actuales</th> 
-            <th>Agregar rol</th>
-        </tr>
-    </thead>
-    <tbody>
-        {% for usuario in usuarios %}
-        <tr>
-        <td>{{ usuario.username }}</td>
+    <hr>
+
+    <!-- Asignar roles a usuarios -->
+    <h4>Asignar Roles</h4>
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Rol actual</th>
+                <th>Agregar rol</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for usuario in usuarios %}
+            <tr>
+                <td>{{ usuario.nombre }} {{ usuario.apellido }}</td>
+
+                <!-- Rol actual del usuario -->
                 <td>
-                    {% for r in usuario.roles %}
+                    {% if usuario.rol %}
+                        {{ usuario.rol.nombre }}
                         <form method="POST" style="display:inline;">
                             {% csrf_token %}
-                            {{ r.nombre }}
-                            <button type="submit" name="desasignar" value="{{ usuario.id }}|{{ r.id }}" class="btn btn-sm btn-outline-danger ml-1" title="Desasignar rol">x</button>
+                            <button type="submit" name="desasignar" value="{{ usuario.id }}" class="btn btn-sm btn-outline-danger ml-2">Desasignar</button>
                         </form>
-                    {% empty %}
-                        <em>Sin roles asignados</em>
-                    {% endfor %}
+                    {% else %}
+                        <em>Sin rol asignado</em>
+                    {% endif %}
                 </td>
+
+                <!-- Formulario para asignar rol -->
                 <td>
                     <form method="POST" class="form-inline">
                         {% csrf_token %}
-                        <select name="rol_id" class="form-control form-control-sm mr-2" required>
-                            <option value="" selected disabled>Seleccione un rol</option>
+                        <select name="id_rol" class="form-control form-control-sm mr-2" required>
+                            <option value="" disabled selected>Seleccione un rol</option>
                             {% for r in rol %}
                             <option value="{{ r.id }}">{{ r.nombre }}</option>
                             {% endfor %}
                         </select>
-                        <input type="hidden" name="usuario_id" value="{{ usuario.id }}">
+                        <input type="hidden" name="id_usuario" value="{{ usuario.id }}">
                         <button type="submit" name="asignar" class="btn btn-success btn-sm">Asignar</button>
                     </form>
                 </td>

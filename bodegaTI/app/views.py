@@ -43,23 +43,23 @@ def administrarRol(request):
             r.save()
             mensaje = "Rol actualizado exitosamente."
 
-        elif 'asignar' in request.POST:
-            usuario_id = request.POST.get('usuario_id')
-            rol_id = request.POST.get('rol_id')
-            user = get_object_or_404(User, id=usuario_id)
-            role = get_object_or_404(Group, id=rol_id)
-            user.groups.add(role)
-            user.save()
-            mensaje = f"Rol '{role.name}' asignado a {user.username} correctamente."
+        elif "asignar" in request.POST:
+            id_usuario = request.POST.get("id_usuario")
+            id_rol = request.POST.get("id_rol")
+            usuario = get_object_or_404(usuarios, id=id_usuario)
+            r = get_object_or_404(rol, id=id_rol)
+            usuario.add(r)
+            usuario.save()
+            mensaje = f"Rol '{r.nombre}' asignado a {usuario.nombre} correctamente."
 
-        elif 'desasignar' in request.POST:
+        elif "desasignar" in request.POST:
             value = request.POST.get('desasignar')
-            usuario_id, rol_id = value.split('|')
-            user = get_object_or_404(User, id=usuario_id)
-            role = get_object_or_404(Group, id=rol_id)
-            user.groups.remove(role)
-            user.save()
-            mensaje = f"Rol '{role.name}' desasignado de {user.username} correctamente."
+            id_usuario, id_rol = value.split('|')
+            usuario = get_object_or_404(usuarios, id=id_usuario)
+            r = get_object_or_404(rol, id=id_rol)
+            usuario.remove(r)
+            usuario.save()
+            mensaje = f"Rol '{r.nombre}' desasignado de {usuario.nombre} correctamente."
 
     roles_lista = rol.objects.all()
     return render(request, "roles.html", {"rol": roles_lista, "mensaje": mensaje})
