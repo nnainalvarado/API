@@ -15,7 +15,7 @@ class usuarios(models.Model):
     apellido = models.CharField(max_length=20)
     correo = models.EmailField(max_length=50)
     telefono = models.IntegerField()
-    rol = models.ForeignKey(rol, on_delete=models.CASCADE)
+    rol = models.ForeignKey(rol, on_delete=models.SET_NULL, null=True, blank=True)
     estado = models.BooleanField(default=True)
 
     def set_password(self, raw_password):

@@ -47,18 +47,22 @@
             </tr>
         </thead>
         <tbody>
-            {% for r in rol %}
+            {% for r in roles %}
             <tr>
                 <form method="POST">
                     {% csrf_token %}
                     <td><input type="text" name="nombre" value="{{ r.nombre }}"></td>
                     <td><input type="text" name="permisos" value="{{ r.permisos }}"></td>
-                    <td><!-- Puedes agregar botones para editar/eliminar aquí --></td>
+                    <td>
+                        <input type="hidden" name="id_rol" value="{{ r.id }}">
+                        <button type="submit" name="actualizar" class="btn btn-warning btn-sm">Actualizar</button>
+                    </td>
                 </form>
             </tr>
             {% endfor %}
         </tbody>
     </table>
+
 
     <hr>
 
@@ -90,13 +94,12 @@
                     {% endif %}
                 </td>
 
-                <!-- Formulario para asignar rol -->
                 <td>
                     <form method="POST" class="form-inline">
                         {% csrf_token %}
                         <select name="id_rol" class="form-control form-control-sm mr-2" required>
                             <option value="" disabled selected>Seleccione un rol</option>
-                            {% for r in rol %}
+                            {% for r in roles %}
                             <option value="{{ r.id }}">{{ r.nombre }}</option>
                             {% endfor %}
                         </select>

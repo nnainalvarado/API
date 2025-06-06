@@ -19,11 +19,20 @@ def inicio(request):
 
 def administrarRol(request):
     mensaje = ""
+
+    usuario_id = request.session.get('usuario_id')
+    if not usuario_id:
+        return redirect('login')
+
+    usuario_actual = get_object_or_404(usuarios, id=usuario_id)
+    if usuario_actual.rol is None or usuario_actual.rol.nombre != 'Administrador':
+        return redirect('inicio')
+
     if request.method == "POST":
         if "crear" in request.POST:
             nombre = request.POST.get("nombre")
             permisos = request.POST.get("permisos")
-            rol.objects.create(
+            rol.objects.create( 
                 nombre=nombre,
                 permisos=permisos
             )
@@ -32,7 +41,12 @@ def administrarRol(request):
         elif "buscar" in request.POST:
             nombre = request.POST.get("buscarNombre")
             resultado = rol.objects.filter(nombre__icontains=nombre)
-            return render(request, "roles.html", {"rol": resultado, "mensaje": f"Resultados para '{nombre}'"})
+            usuarios_lista = usuarios.objects.all()
+            return render(request, "roles.html", {
+                "roles": resultado,  # antes decía "rol": resultado
+                "usuarios": usuarios_lista,
+                "mensaje": f"Resultados para '{nombre}'"
+            })
 
 
         elif "actualizar" in request.POST:
@@ -48,21 +62,27 @@ def administrarRol(request):
             id_rol = request.POST.get("id_rol")
             usuario = get_object_or_404(usuarios, id=id_usuario)
             r = get_object_or_404(rol, id=id_rol)
-            usuario.add(r)
+            usuario.rol = r
             usuario.save()
             mensaje = f"Rol '{r.nombre}' asignado a {usuario.nombre} correctamente."
 
         elif "desasignar" in request.POST:
-            value = request.POST.get('desasignar')
-            id_usuario, id_rol = value.split('|')
+            id_usuario = request.POST.get("desasignar")
             usuario = get_object_or_404(usuarios, id=id_usuario)
-            r = get_object_or_404(rol, id=id_rol)
-            usuario.remove(r)
+            usuario.rol = None
             usuario.save()
-            mensaje = f"Rol '{r.nombre}' desasignado de {usuario.nombre} correctamente."
+            mensaje = f"Rol desasignado de {usuario.nombre} correctamente."
 
     roles_lista = rol.objects.all()
-    return render(request, "roles.html", {"rol": roles_lista, "mensaje": mensaje})
+    usuarios_lista = usuarios.objects.all()
+
+    return render(request, "roles.html", {
+        "roles": roles_lista,
+        "usuarios": usuarios_lista,
+        "mensaje": mensaje
+    })
+
+
 
 
 def administrar_usuarios(request):
