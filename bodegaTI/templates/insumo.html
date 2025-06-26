@@ -1,0 +1,132 @@
+{% load static %}
+    <!DOCTYPE html>
+    <html lang="es">
+    <head>
+        <meta charset="UTF-8">
+        <title>Administrar Insumos</title>
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+        <link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+
+    </head>
+    <body class="container mt-4">
+        <a href="{% url 'inicio' %}" class="btn btn-secondary volver-atras">← Volver al Inicio</a>
+        <h2>Administrar Insumos</h2>
+
+        {% if mensaje %}
+            <div class="alert alert-info">{{ mensaje }}</div>
+        {% endif %}
+
+        <div class="form-container">
+            <form method="POST">
+            {% csrf_token %}
+            <h4>Ingresar Insumo</h4>
+            <input type="text" name="nombre" placeholder="Nombre del Insumo" required>  
+            <input type="text" name="categoria" placeholder="Categoria" required>
+            <input type="number" name="cantidad" placeholder="Cantidad en Stock" required min="1">
+            <br>
+            <select id="estado" name="estado" required>
+                <option value="" disabled selected>Seleccione el Estado</option>
+                <option value="disponible">Disponible</option>
+                <option value="noDisponible">No Disponible</option>
+            </select>
+            <br>
+            <button type="submit" name="crear" class="btn btn-primary btn-sm">Crear</button>
+        </form>
+        </div>
+
+        <hr>
+
+        <div class="form-container">
+            <form method="POST">
+                {% csrf_token %}
+                <h4>Buscar Por Codigo de Barras</h4>
+                <input type="text" name="buscar_codigo" placeholder="Escriba o Escanee el Codigo de Barras" autofocus>
+                <button type="submit" name="buscar" class="btn btn-info btn-sm">Buscar</button>
+            </form>
+        </div>
+
+        <hr>
+
+        <h4>Lista de Insumos</h4>
+        <table class="table table-bordered">
+            <thead>
+                <tr>
+                    <th>Codigo</th>
+                    <th>Nombre</th>
+                    <th>Categoria</th>
+                    <th>Cantidad</th>
+                    <th>Estado</th>
+                    <th>Imagen</th>
+                    <th>Acciones</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for insu in insumos %}
+                    <form method="POST">
+                        {% csrf_token %}
+                        <tr>
+                        <td><input type="text" name="codigo" value="{{ insu.codigo.codigo_barras_id }}" readonly></td>
+                        <td><input type="text" name="nombre" ></td>
+                        <td><input type="text" name="categoria" value="{{ insu.categoria }}"></td>
+                        <td><input type="number" name="cantidad" value="{{ insu.cantidad }}" min="0"></td>
+                        <td>
+                            <select name="estado" class="form-control">
+                                <option value="disponible" {% if insu.estado == "disponible" %}selected{% endif %}>Disponible</option>
+                                <option value="noDisponible" {% if insu.estado == "noDisponible" %}selected{% endif %}>No Disponible</option>
+                            </select>
+                        </td>
+                        <td>
+                            {% if insu.codigo.imagen %}
+                            <img src="{{ insu.codigo.imagen.url }}" alt="Imagen del Equipo" class="img-thumbnail" style="max-width: 100px;">
+                            {% else %}
+                            <span>No hay imagen</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <input type="hidden" name="id_insumo" value="{{ insu.id }}">
+                            <button type="submit" name="actualizar" value="{{ insu.id }}" class="btn btn-warning btn-sm">Actualizar</button>
+                            {% if insu.estado == 'disponible' %}
+                            <button type="submit" name="cambiarEstado" class="btn btn-danger btn-sm">Deshabilitar</button>
+                            {% else %}
+                            <button type="submit" name="cambiarEstado" class="btn btn-success btn-sm">Habilitar</button>
+                            {% endif %}
+                            <button type="button" class="btn btn-info btn-sm mt-1" data-toggle="modal" data-target="#modalStock{{ insu.id }}">Actualizar Stock</button>
+                        </td>
+                        </tr>
+                    </form>
+                {% endfor %}
+            </tbody>        
+        </table>
+
+        {% for insu in insumos %}
+        <div class="modal fade" id="modalStock{{ insu.id }}" tabindex="-1" role="dialog" aria-labelledby="modalLabel{{ insu.id }}" aria-hidden="true">
+            <div class="modal-dialog" role="document">
+                <form method="POST">
+                    {% csrf_token %}
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="modalLabel{{ insu.id }}" style="color: #000;">Actualizar Stock - {{ insu.nombre }}</h5>
+                            <button type="button" class="close" data-dismiss="modal" aria-label="Cerrar">
+                                <span aria-hidden="true">&times;</span>
+                            </button>
+                        </div>
+                        <div class="modal-body">
+                            <input type="hidden" name="id_insumo" value="{{ insu.id }}">
+                            <label for="cantidad" style="color: black;">Nueva Cantidad:</label>
+                            <input type="number" name="nInsumo" min="0" class="form-control" value="{{ insu.cantidad }}" required>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="submit" name="actualizarStock" class="btn btn-primary">Guardar</button>
+                            <button type="button" class="btn btn-secondary" data-dismiss="modal">Cancelar</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        {% endfor %}
+        
+        <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+
+    </body>
+</html>

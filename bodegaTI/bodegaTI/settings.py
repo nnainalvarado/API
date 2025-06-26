@@ -140,3 +140,5 @@ EMAIL_PORT = 587
 EMAIL_USE_TLS = True
 EMAIL_HOST_USER = 'soportebodegati@gmail.com'
 EMAIL_HOST_PASSWORD = 'igjf adku imwr lynu'
+MEDIA_URL= "/media/"
+MEDIA_ROOT= os.path.join(BASE_DIR, "media")

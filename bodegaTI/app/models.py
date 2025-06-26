@@ -1,5 +1,9 @@
+import os
 from django.db import models
 from django.contrib.auth.hashers import make_password, check_password
+from django.conf import settings
+import barcode
+from barcode.writer import ImageWriter
 
 class rol(models.Model):
     nombre=models.CharField(max_length=20)
@@ -28,7 +32,27 @@ class usuarios(models.Model):
         db_table = "usuarios"
 
 class codigoBarras(models.Model):
-    codigo_barras_id = models.IntegerField(primary_key=True)
+    codigo_barras_id = models.AutoField(primary_key=True)
+    imagen=models.ImageField(upload_to="barcodes/", blank=True)
+
+    def save(self, *args, **kwargs):
+        crear=self._state.adding
+        super().save(*args, **kwargs)
+
+        if crear and not self.imagen:
+            codigo=str(self.codigo_barras_id).zfill(8)
+            destino=os.path.join(settings.MEDIA_ROOT, "barcodes")
+            os.makedirs(destino, exist_ok=True)
+            archivo=f"codigo_{codigo}.png"
+            rutaFinal=os.path.join(destino, archivo)
+            sinExtension=os.path.splitext(rutaFinal)[0]
+
+            barcode_class=barcode.get_barcode_class("code128")
+            codigoBarra=barcode_class(codigo, writer=ImageWriter())
+            codigoBarra.save(sinExtension)
+
+            self.imagen=f"barcodes/{archivo}"
+            super().save(update_fields=["imagen"])
 
     class Meta: 
         db_table= "codigoBarras"
@@ -39,7 +63,14 @@ class equipos(models.Model):
     numeroSerie = models.IntegerField()
     caracteristicas = models.TextField()
     estado = models.CharField(max_length=15)
-    codigo = models.ForeignKey(codigoBarras, on_delete=models.CASCADE)
+    cantidad = models.IntegerField()
+    codigo = models.ForeignKey(codigoBarras, on_delete=models.CASCADE, null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        if not self.codigo:
+            nuevoCodigo=codigoBarras.objects.create()
+            self.codigo=nuevoCodigo
+        super().save(*args, **kwargs)
 
     class Meta:
         db_table="equipos"
@@ -48,26 +79,23 @@ class insumos(models.Model):
     nombre = models.CharField(max_length=20)
     categoria = models.CharField(max_length=20)
     cantidad = models.IntegerField()
-    
+    estado = models.CharField(max_length=15)
+    codigo = models.ForeignKey(codigoBarras, on_delete=models.CASCADE, null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        if not self.codigo:
+            nuevoCodigo=codigoBarras.objects.create()
+            self.codigo=nuevoCodigo
+        super().save(*args, **kwargs)
+
     class Meta:
         db_table="insumos"
-
-class detalleInsumos(models.Model):
-    tipo = models.CharField(max_length=30)
-    cantidad = models.IntegerField()
-    fecha = models.DateField()
-    comentario = models.TextField()
-    insumo = models.ForeignKey(insumos, on_delete=models.CASCADE)
-    usuario = models.ForeignKey(usuarios, on_delete=models.CASCADE)
-
-    class Meta:
-        db_table="detalleInsumos"
 
 class soporte(models.Model):
     tipo = models.CharField(max_length=30)
     descripcion = models.TextField()
     fechaInicio = models.DateField()    
-    fechaFin = models.DateField(    )
+    fechaFin = models.DateField()
     responsable = models.ForeignKey(usuarios, on_delete=models.CASCADE)
     equipo = models.ForeignKey(equipos, on_delete=models.CASCADE)
 
@@ -79,7 +107,24 @@ class prestamos(models.Model):
     motivo = models.TextField()
     fechaEntrega = models.DateField()
     fechaDevolucion= models.DateField()
-    usuario = models.ForeignKey(usuarios, on_delete=models.CASCADE)
+    estado = models.CharField(max_length=15)
+    usuario = models.ForeignKey(usuarios, on_delete=models.CASCADE, related_name='prestamos_usuario')
+    representante = models.ForeignKey(usuarios, on_delete=models.CASCADE, related_name='encargado_area_destino', null=True, blank=True)
 
     class Meta:
         db_table="prestamos"
+
+
+TIPO=[
+    ("equipo", "Equipo"),
+    ("insumo", "Insumo"),
+]
+
+class detallePrestamo(models.Model):
+    prestamo = models.ForeignKey(prestamos, on_delete=models.CASCADE)
+    tipo= models.CharField(max_length=30, choices=TIPO)
+    codigo= models.ForeignKey(codigoBarras, on_delete=models.CASCADE)
+    cantidad = models.IntegerField()
+
+    class Meta:
+        db_table="detallePrestamos"
