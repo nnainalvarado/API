@@ -16,7 +16,7 @@
     {% endif %}
 
     <div class="form-container">
-        <form method="POST">
+        <form method="POST" id="prestamo-form">
             {% csrf_token %}
             <h4>Registrar Préstamo</h4>
 
@@ -40,21 +40,39 @@
 
             <hr>
 
-            <select name="tipo" required>
-                <option value="" disabled selected>Tipo de artículo</option>
-                <option value="equipo">Equipo</option>
-                <option value="insumo">Insumo</option>
-            </select>
-
-            <select name="codigo_barras" required>
-                <option value="" disabled selected>Código de barras</option>
-                {% for c in codigos %}
-                    <option value="{{ c.codigo_barras_id }}">Código {{ c.codigo_barras_id }}</option>
-                {% endfor %}
-            </select>
-
-            <input type="number" name="cantidad" placeholder="Cantidad" required min="1">
-
+            <div id="items-prestamo">
+                <div class="item-prestamo row">
+                    <div class="col-md-3">
+                        <select name="tipo" class="tipo-articulo" required>
+                            <option value="" disabled selected>Tipo de artículo</option>
+                            <option value="equipo">Equipo</option>
+                            <option value="insumo">Insumo</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <select name="codigo_barras" class="codigo-barras-select" required>
+                            <option value="" disabled selected>Código, Nombre/Modelo</option>
+                            {% for e in equipos %}
+                                <option value="{{ e.codigo.codigo_barras_id }}" data-tipo="equipo">
+                                    [Equipo] {{ e.codigo.codigo_barras_id }} - {{ e.modelo }} - (Disponibles: {{ e.cantidad }})
+                                </option>
+                            {% endfor %}
+                            {% for i in insumos %}
+                                <option value="{{ i.codigo.codigo_barras_id }}" data-tipo="insumo">
+                                    [Insumo] {{ i.codigo.codigo_barras_id }} - {{ i.nombre }} - (Disponibles: {{ i.cantidad }})
+                                </option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-md-2" >
+                        <input type="number" name="cantidad" placeholder="Cantidad" required min="1" class="form-control">
+                    </div>
+                    <div class="col-md-2">
+                        <button type="button" class="btn btn-danger btn-sm remove-item" style="display:none;">✖</button>
+                    </div>
+                </div>
+            </div>
+            <button type="button" id="add-item" class="btn btn-secondary btn-sm mt-2">Agregar otro artículo</button>
             <br>
             <button type="submit" name="crear" class="btn btn-primary btn-sm mt-2">Registrar</button>
         </form>
@@ -73,7 +91,6 @@
 
     <hr>
 
-    <!-- Lista de préstamos -->
     <h4>Listado de Préstamos</h4>
     <table class="table table-bordered">
         <thead>
@@ -99,18 +116,69 @@
                         <td>{{ p.motivo }}</td>
                         <td>{{ p.fechaEntrega }}</td>
                         <td>
-                            <input type="date" name="fecha_devolucion" value="{{ p.fechaDevolucion }}">
+                            <input type="date" name="fecha_devolucion" value="{{ p.fechaDevolucion|date:'Y-m-d' }}">
                         </td>
                         <td>{{ p.estado }}</td>
                         <td>
                             <input type="hidden" name="id_prestamo" value="{{ p.id }}">
                             <button type="submit" name="actualizar" class="btn btn-warning btn-sm">Actualizar</button>
-                            <button type="submit" name="finalizar" class="btn btn-success btn-sm">Finalizar</button>
+                            {% if p.estado != "devuelto" %}
+                                <button type="submit" name="finalizar" class="btn btn-success btn-sm">Finalizar</button>
+                            {% endif %}
                         </td>
                     </form>
                 </tr>
             {% endfor %}
         </tbody>
     </table>
+
+    <script>
+    function filtrarCodigos(tipoSelect, codigoSelect) {
+        const tipo = tipoSelect.value;
+        for (const opt of codigoSelect.options) {
+            if (!opt.value) continue;
+            opt.style.display = (opt.getAttribute('data-tipo') === tipo) ? '' : 'none';
+        }
+        codigoSelect.value = '';
+    }
+
+    document.addEventListener('DOMContentLoaded', function() {
+        const itemsDiv = document.getElementById('items-prestamo');
+        function initItem(itemDiv) {
+            const tipoSelect = itemDiv.querySelector('.tipo-articulo');
+            const codigoSelect = itemDiv.querySelector('.codigo-barras-select');
+            if (tipoSelect && codigoSelect) {
+                tipoSelect.addEventListener('change', function() {
+                    filtrarCodigos(tipoSelect, codigoSelect);
+                });
+                filtrarCodigos(tipoSelect, codigoSelect);
+            }
+            const removeBtn = itemDiv.querySelector('.remove-item');
+            if (removeBtn) {
+                removeBtn.style.display = (document.querySelectorAll('.item-prestamo').length > 1) ? '' : 'none';
+                removeBtn.onclick = function() {
+                    itemDiv.remove();
+                    document.querySelectorAll('.item-prestamo .remove-item').forEach(function(btn) {
+                        btn.style.display = (document.querySelectorAll('.item-prestamo').length > 1) ? '' : 'none';
+                    });
+                };
+            }
+        }
+        initItem(itemsDiv.querySelector('.item-prestamo'));
+
+        document.getElementById('add-item').onclick = function() {
+            const firstItem = itemsDiv.querySelector('.item-prestamo');
+            const newItem = firstItem.cloneNode(true);
+            newItem.querySelector('.tipo-articulo').selectedIndex = 0;
+            newItem.querySelector('.codigo-barras-select').selectedIndex = 0;
+            newItem.querySelector('input[name="cantidad"]').value = '';
+            initItem(newItem);
+            itemsDiv.appendChild(newItem);
+            document.querySelectorAll('.item-prestamo .remove-item').forEach(function(btn) {
+                btn.style.display = (document.querySelectorAll('.item-prestamo').length > 1) ? '' : 'none';
+            });
+        };
+    });
+    </script>
 </body>
 </html>

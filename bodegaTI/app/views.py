@@ -490,217 +490,110 @@ def exportarStock(request):
 
 def administrar_prestamos(request):
     mensaje = ""
-    prestamo_lista = prestamos.objects.select_related("usuario").all()
+    prestamos_lista = prestamos.objects.select_related("usuario").all()
     usuarios_lista = usuarios.objects.filter(estado=True)
     codigos_lista = codigoBarras.objects.all()
-    equipos_lista = equipos.objects.all()
-    insumos_lista = insumos.objects.all()
+    equipos_lista = equipos.objects.select_related('codigo').all()
+    insumos_lista = insumos.objects.select_related('codigo').all()
 
     if request.method == "POST":
         if "crear" in request.POST:
+            usuario_id = request.POST.get("id_usuario")
             areaDestino = request.POST.get("areaDestino")
             motivo = request.POST.get("motivo")
             fechaEntrega = request.POST.get("fechaEntrega")
             fechaDevolucion = request.POST.get("fechaDevolucion")
-            estado= request.POST.get("estado")
-            usuario_id = request.POST.get("usuario_id")
-            representante_id = request.POST.get("representante_id")
+            estado = request.POST.get("estado")
 
-            with transaction.atomic():
-                nPrestamo = prestamos.objects.create(
-                    areaDestino=areaDestino,
-                    motivo=motivo,
-                    fechaEntrega=fechaEntrega,
-                    fechaDevolucion=fechaDevolucion,
-                    estado=estado,
-                    usuario_id=usuario_id,
-                    representante_id=representante_id
-                )
-                codigo_id = request.POST.get("codigo_barras")
-                tipo= request.POST.get("tipo")
-                cantidad= request.POST.get("cantidad")
+            tipos = request.POST.getlist("tipo")
+            codigos = request.POST.getlist("codigo_barras")
+            cantidades = request.POST.getlist("cantidad")
 
-                detalle=detallePrestamo(
-                    prestamo=nPrestamo,
-                    tipo=tipo,
-                    codigo_id=codigo_id,
-                    cantidad=cantidad
-                )
-                if tipo == "equipo":
-                    item=get_object_or_404(equipos, codigo_id=codigo_id)
-                else:
-                    item=get_object_or_404(insumos, codigo_id=codigo_id)
-
-                if item.cantidad >= cantidad:
-                    item.cantidad -= cantidad
-                    item.save()
-                    mensaje = "✅ Préstamo creado exitosamente."
-                else:
-                    mensaje = f"❌ No hay suficiente stock para el {tipo} seleccionado. Disponible: {item.cantidad}, solicitado: {cantidad}"
-                    nPrestamo.delete()
-
-
-            try:
-                for prod_id, cant_str in zip(producto_ids, cantidades):
-                    if prod_id and cant_str:
-                        cantidad = int(cant_str)
-                        producto = productos.objects.get(id=prod_id)
-                        stock_existente = stock.objects.filter(producto=producto).aggregate(total=Sum("cantidad"))["total"] or 0
-
-                        if stock_existente < cantidad:
-                            raise ValueError(f"No hay suficiente stock para '{producto.nombre}'. Disponible: {stock_existente}, solicitado: {cantidad}")
-
-                if pedidos.objects.filter(fecha_hora=fecha, cliente=cliente).exists():
-                    mensaje= "Ya existe un pedido registrado con esa misma hora para este Cliente."
-                else:
+            if not tipos or not codigos or not cantidades or len(tipos) != len(codigos) or len(tipos) != len(cantidades):
+                mensaje = "❌ Debe agregar al menos un equipo o insumo y especificar la cantidad."
+            else:
+                try:
                     with transaction.atomic():
-                        pedido = pedidos.objects.create(
-                            fecha_hora=fecha,
-                            estado="Por hacer",
-                            total=0,
+                        nPrestamo = prestamos.objects.create(
                             usuario_id=usuario_id,
-                            cliente=cliente,
-                            tipo_pago=tipo_pago
+                            areaDestino=areaDestino,
+                            motivo=motivo,
+                            fechaEntrega=fechaEntrega,
+                            fechaDevolucion=fechaDevolucion,
+                            estado=estado
                         )
-
-                        totalCalc = 0
-
-                        for prod_id, cant_str in zip(producto_ids, cantidades):
-                            cantidad = int(cant_str)
-                            producto = productos.objects.get(id=prod_id)
-
-                            detallePedidos.objects.create(
-                                pedido=pedido,
-                                producto=producto,
+                        for tipo, codigo_id, cantidad_str in zip(tipos, codigos, cantidades):
+                            cantidad = int(cantidad_str)
+                            detallePrestamo.objects.create(
+                                prestamo=nPrestamo,
+                                tipo=tipo,
+                                codigo_id=codigo_id,
                                 cantidad=cantidad
                             )
+                            if tipo == "equipo":
+                                equipo = get_object_or_404(equipos, codigo_id=codigo_id)
+                                if equipo.cantidad < cantidad:
+                                    raise ValueError(f"No hay suficiente stock de '{equipo.modelo}'. Disponible: {equipo.cantidad}")
+                                equipo.cantidad -= cantidad
+                                equipo.estado = "noDisponible"
+                                equipo.save()
+                            elif tipo == "insumo":
+                                insumo = get_object_or_404(insumos, codigo_id=codigo_id)
+                                if insumo.cantidad < cantidad:
+                                    raise ValueError(f"No hay suficiente stock de '{insumo.nombre}'. Disponible: {insumo.cantidad}")
+                                insumo.cantidad -= cantidad
+                                insumo.save()
+                        mensaje = "✅ Préstamo registrado exitosamente."
+                except Exception as e:
+                    mensaje = f"❌ Error: {str(e)}"
 
-                            stock.objects.create(
-                                fecha=date.today(),
-                                producto=producto,
-                                cantidad=-cantidad,
-                                usuario_id=usuario_id
-                            )
-
-                            totalCalc += producto.precio * cantidad
-
-                        pedido.total = totalCalc
-                        pedido.save()
-                        mensaje = "✅ Pedido ingresado exitosamente."
-
-            except ValueError as e:
-                mensaje = f"❌ Error: {str(e)}"
-
-        elif request.POST.get("accion") == "actualizar_estado_kanban":
-            print("=== ACTUALIZANDO ESTADO DESDE KANBAN ===")  # Debug
-            pedido_id = request.POST.get("pedido_id")
-            nuevo_estado = request.POST.get("nuevo_estado")
-            
-            print(f"Pedido ID recibido: '{pedido_id}'")  # Debug
-            print(f"Nuevo estado recibido: '{nuevo_estado}'")  # Debug
-            
-            # Validar que los datos estén presentes
-            if not pedido_id:
-                print("ERROR: pedido_id está vacío")
-                return JsonResponse({'success': False, 'mensaje': 'ID de pedido no proporcionado'})
-            
-            if not nuevo_estado:
-                print("ERROR: nuevo_estado está vacío")
-                return JsonResponse({'success': False, 'mensaje': 'Nuevo estado no proporcionado'})
-            
+        elif "actualizar" in request.POST:
+            id_prestamo = request.POST.get("id_prestamo")
+            fecha_devolucion = request.POST.get("fecha_devolucion")
             try:
-                # Convertir pedido_id a entero para asegurar el tipo
-                pedido_id = int(pedido_id)
-                print(f"Pedido ID convertido a int: {pedido_id}")
-                
-                # Buscar el pedido
-                pedido = get_object_or_404(pedidos, id=pedido_id)
-                print(f"Pedido encontrado: ID={pedido.id}, Estado actual='{pedido.estado}'")
-                
-                # Guardar estado anterior para el mensaje
-                estado_anterior = pedido.estado
-                
-                # Actualizar el estado
-                pedido.estado = nuevo_estado
-                pedido.save()
-                
-                print(f"✅ Estado actualizado exitosamente: '{estado_anterior}' -> '{nuevo_estado}'")
-                
-                # Retornar respuesta JSON exitosa
-                return JsonResponse({
-                    'success': True, 
-                    'mensaje': f'Estado actualizado de "{estado_anterior}" a "{nuevo_estado}"',
-                    'pedido_id': pedido_id,
-                    'nuevo_estado': nuevo_estado,
-                    'estado_anterior': estado_anterior
-                })
-                
-            except ValueError as ve:
-                error_msg = f"ID de pedido inválido: {pedido_id}"
-                print(f"ERROR ValueError: {error_msg}")
-                return JsonResponse({'success': False, 'mensaje': error_msg})
-                
-            except pedidos.DoesNotExist:
-                error_msg = f"Pedido con ID {pedido_id} no encontrado"
-                print(f"ERROR DoesNotExist: {error_msg}")
-                return JsonResponse({'success': False, 'mensaje': error_msg})
-                
+                prestamo = get_object_or_404(prestamos, id=id_prestamo)
+                prestamo.fechaDevolucion = fecha_devolucion
+                prestamo.save()
+                mensaje = "Fecha de devolución actualizada."
             except Exception as e:
-                error_msg = f"Error inesperado: {str(e)}"
-                print(f"ERROR Exception: {error_msg}")
-                return JsonResponse({'success': False, 'mensaje': error_msg})
+                mensaje = f"Error al actualizar: {str(e)}"
 
-        elif request.POST.get("accion") == "actualizar":
-            pedido_id = request.POST.get("id_pedido")
-            nuevo_estado = request.POST.get("estado")
-            usuario_id = request.POST.get("usuario_id")
-            
-            print(f"Actualizando pedido {pedido_id} con estado {nuevo_estado}")  # Debug
-            
+        elif "finalizar" in request.POST:
+            id_prestamo = request.POST.get("id_prestamo")
             try:
-                pedido = get_object_or_404(pedidos, id=pedido_id)
-                pedido.estado = nuevo_estado
-                pedido.usuario_id = usuario_id
-                pedido.save()
-                mensaje = "✅ Pedido actualizado exitosamente."
-                print(f"✅ Pedido {pedido_id} actualizado correctamente")  # Debug
+                with transaction.atomic():
+                    prestamo = get_object_or_404(prestamos, id=id_prestamo)
+                    detalles = detallePrestamo.objects.filter(prestamo=prestamo)
+                    for detalle in detalles:
+                        if detalle.tipo == "equipo":
+                            equipo = get_object_or_404(equipos, codigo_id=detalle.codigo_id)
+                            equipo.cantidad += detalle.cantidad
+                            equipo.estado = "disponible"
+                            equipo.save()
+                        elif detalle.tipo == "insumo":
+                            insumo = get_object_or_404(insumos, codigo_id=detalle.codigo_id)
+                            insumo.cantidad += detalle.cantidad
+                            insumo.save()
+                    prestamo.estado = "devuelto"
+                    prestamo.save()
+                    mensaje = "Préstamo finalizado y stock actualizado."
             except Exception as e:
-                mensaje = f"❌ Error al actualizar: {str(e)}"
-                print(f"❌ Error al actualizar pedido {pedido_id}: {str(e)}")  # Debug
+                mensaje = f"Error al finalizar: {str(e)}"
 
-        elif request.POST.get("accion") == "anular":
-            pedido = get_object_or_404(pedidos, id=request.POST.get("id_pedido"))
-            usuario_id = request.POST.get("usuario_id")
-            detalles = detallePedidos.objects.filter(pedido=pedido)
-            if detalles.exists():
-                for detalle in detalles:
-                    stock.objects.create(
-                        fecha=date.today(),
-                        producto=detalle.producto,
-                        cantidad=detalle.cantidad,
-                        usuario_id=usuario_id
-                    )
-                pedido.delete()
-                mensaje = "Pedido anulado y stock repuesto."
+        elif "buscar" in request.POST:
+            buscar_usuario = request.POST.get("buscar_usuario")
+            prestamos_lista = prestamos.objects.filter(usuario_id=buscar_usuario)
+            mensaje = f"Resultados para usuario ID {buscar_usuario}"
 
-    # Refrescar las consultas después de cualquier cambio
-    por_hacer = pedidos.objects.filter(estado__iexact="Por hacer").select_related("usuario").order_by('-fecha_hora')
-    en_progreso = pedidos.objects.filter(estado__iexact="En progreso").select_related("usuario").order_by('-fecha_hora')
-    entregado = pedidos.objects.filter(estado__iexact="Entregado").select_related("usuario").order_by('-fecha_hora')
-    listaProductos = productos.objects.all()
-    
-    # Refrescar la lista de pedidos también
-    pedidos_lista = pedidos.objects.select_related("usuario").prefetch_related('detallepedidos_set__producto').all().order_by('-fecha_hora')
-
-    print(f"📊 Estados en BD: Por hacer={por_hacer.count()}, En progreso={en_progreso.count()}, Entregado={entregado.count()}")
-    print(f"📊 Total pedidos: {len(pedidos_lista)}")
-
-    return render(request, "pedidos.html", {
-        "pedidos": pedidos_lista,
+    return render(request, "prestamos.html", {
+        "prestamos": prestamos_lista,
         "usuarios": usuarios_lista,
-        "productos": listaProductos,
-        "mensaje": mensaje,
-        "por_hacer": por_hacer,
-        "en_progreso": en_progreso,
-        "entregado": entregado
+        "codigos": codigos_lista,
+        "equipos": equipos_lista,
+        "insumos": insumos_lista,
+        "mensaje": mensaje
     })
+
+def cerrar_sesion(request):
+    request.session.flush()
+    return redirect('login')

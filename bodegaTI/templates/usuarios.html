@@ -1,93 +1,323 @@
-    {% load static %}
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-        <meta charset="UTF-8">
-        <title>Administrar Usuarios</title>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
-        <link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Administrar Usuarios</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+</head>
+<body class="container mt-4">
+    <a href="{% url 'inicio' %}" class="btn btn-secondary volver-atras">← Volver al Inicio</a>
+    <h2>Administrar Usuarios</h2>
 
-    </head>
-    <body class="container mt-4">
-        <a href="{% url 'inicio' %}" class="btn btn-secondary volver-atras">← Volver al Inicio</a>
-        <h2>Administrar Usuarios</h2>
+    {% if mensaje %}
+        <div class="alert alert-info">{{ mensaje }}</div>
+    {% endif %}
 
-        {% if mensaje %}
-            <div class="alert alert-info">{{ mensaje }}</div>
-        {% endif %}
+    <div class="form-container">
+        <form method="POST" id="crear-usuario-form">
+        {% csrf_token %}
+        <h4>Ingresar Usuario</h4>
+        <input type="text" name="rut_usuario" id="rut_usuario" placeholder="RUT" required maxlength="12">
+        <input type="text" name="nombre" id="nombre" placeholder="Nombre" required maxlength="20">
+        <input type="text" name="apellido" id="apellido" placeholder="Apellido" required maxlength="20">
+        <input type="email" name="correo" id="correo" placeholder="Correo" required maxlength="50">
+        <input type="text" id="telefono" placeholder="N° Teléfono" required maxlength="15">
+        <input type="hidden" name="telefono" id="telefono_hidden">
+        <br>
+        <select id="rol" name="rol" required>
+            <option value="" disabled selected>Seleccione un rol</option>
+            {% for r in roles %}
+                <option value="{{ r.id }}">{{ r.nombre }}</option>
+            {% endfor %}
+        </select>
+        <br>
+        <button type="submit" name="crear" class="btn btn-primary btn-sm">Crear</button>
+    </form>
+    </div>
 
-        <div class="form-container">
-            <form method="POST">
+    <hr>
+
+    <div class="form-container">
+        <form method="POST" id="buscar-usuario-form">
             {% csrf_token %}
-            <h4>Ingresar Usuario</h4>
-            <input type="text" name="rut_usuario" placeholder="RUT" required>
-            <input type="text" name="nombre" placeholder="Nombre" required>
-            <input type="text" name="apellido" placeholder="Apellido" required>
-            <input type="email" name="correo" placeholder="Correo" required>
-            <input type="number" name="telefono" placeholder="N° Teléfono" required>
-            <br>
-            <select id="rol" name="rol" required>
-                <option value="" disabled selected>Seleccione un rol</option>
-                {% for r in roles %}
-                    <option value="{{ r.id }}">{{ r.nombre }}</option>
-                {% endfor %}
-            </select>
-            <br>
-            <button type="submit" name="crear" class="btn btn-primary btn-sm">Crear</button>
+            <h4>Buscar Usuario</h4>
+            <input type="text" name="buscar_rut" id="buscar_rut" placeholder="Buscar por RUT" maxlength="12">
+            <button type="submit" name="buscar" class="btn btn-info btn-sm">Buscar</button>
         </form>
-        </div>
+    </div>
 
-        <hr>
+    <hr>
 
-        <div class="form-container">
-            <form method="POST">
-                {% csrf_token %}
-                <h4>Buscar Usuario</h4>
-                <input type="text" name="buscar_rut" placeholder="Buscar por RUT">
-                <button type="submit" name="buscar" class="btn btn-info btn-sm">Buscar</button>
-            </form>
-        </div>
+    <h4>Lista de Usuarios</h4>
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>RUT</th>
+                <th>Nombre</th>
+                <th>Apellido</th>
+                <th>Correo</th>
+                <th>Teléfono</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for usuario in usuarios %}
+            <tr>
+                <form method="POST" class="actualizar-usuario-form">
+                    {% csrf_token %}
+                    <td><input type="text" name="rut_usuario" value="{{ usuario.rut_usuario }}" readonly></td>
+                    <td><input type="text" name="nombre" value="{{ usuario.nombre }}" maxlength="20"></td>
+                    <td><input type="text" name="apellido" value="{{ usuario.apellido }}" maxlength="20"></td>
+                    <td><input type="email" name="correo" value="{{ usuario.correo }}" maxlength="50"></td>
+                    <td>
+                        <span class="telefono-prefix">+56</span>
+                        <input type="text" name="telefono" class="telefono-input" value="{{ usuario.telefono|stringformat:"s" }}" maxlength="15" pattern="^\d \d{4} \d{4}$">
+                    </td>
+                    <td><input type="text" name="rol" value="{{ usuario.rol.nombre }}" readonly></td>
+                    <td>{{ usuario.estado|yesno:"Activo,Desactivo" }}</td>
+                    <td>
+                        <input type="hidden" name="id_usuario" value="{{ usuario.id }}">
+                        <button type="submit" name="actualizar" value="{{ usuario.rut_usuario }}" class="btn btn-warning btn-sm">Actualizar</button>
+                        <button type="submit" name="cambiar_estado" class="btn btn-sm {% if usuario.estado %}btn-danger{% else %}btn-success{% endif %}">
+                            {% if usuario.estado %}Deshabilitar{% else %}Habilitar{% endif %}
+                        </button>
+                    </td>
+                </form>
+            </tr>
+            {% endfor %}
+        </tbody>    
+    </table>
+    <script>
+    document.getElementById('telefono').addEventListener('input', function(e) {
+        let val = e.target.value.replace(/[^0-9]/g, '');
+        val = val.slice(0, 9);
+        let formatted = '';
+        if (val.length > 0) formatted += val.slice(0, 1);
+        if (val.length > 1) formatted += ' ' + val.slice(1, 5);
+        if (val.length > 5) formatted += ' ' + val.slice(5, 9);
+        e.target.value = formatted.trim();
+        document.getElementById('telefono_hidden').value = val;
+    });
 
-        <hr>
+    document.getElementById('nombre').addEventListener('input', function(e) {
+        this.value = this.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/g, '');
+    });
+    document.getElementById('apellido').addEventListener('input', function(e) {
+        this.value = this.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/g, '');
+    });
 
-        <h4>Lista de Usuarios</h4>
-        <table class="table table-bordered">
-            <thead>
-                <tr>
-                    <th>RUT</th>
-                    <th>Nombre</th>
-                    <th>Apellido</th>
-                    <th>Correo</th>
-                    <th>Teléfono</th>
-                    <th>Rol</th>
-                    <th>Estado</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for usuario in usuarios %}
-                <tr>
-                    <form method="POST">
-                        {% csrf_token %}
-                        <td><input type="text" name="rut_usuario" value="{{ usuario.rut_usuario }}" readonly></td>
-                        <td><input type="text" name="nombre" value="{{ usuario.nombre }}"></td>
-                        <td><input type="text" name="apellido" value="{{ usuario.apellido }}"></td>
-                        <td><input type="email" name="correo" value="{{ usuario.correo }}"></td>
-                        <td><input type="number" name="telefono" value="{{ usuario.telefono }}"></td>
-                        <td><input type="text" name="rol" value="{{ usuario.rol.nombre }}"readonly></td>
-                        <td>{{ usuario.estado|yesno:"Activo,Desactivo" }}</td>
-                        <td>
-                            <input type="hidden" name="id_usuario" value="{{ usuario.id }}">
-                            <button type="submit" name="actualizar" value="{{ usuario.rut_usuario }}" class="btn btn-warning btn-sm">Actualizar</button>
-                            <button type="submit" name="cambiar_estado" class="btn btn-sm {% if usuario.estado %}btn-danger{% else %}btn-success{% endif %}">
-                                {% if usuario.estado %}Deshabilitar{% else %}Habilitar{% endif %}
-                            </button>
-                        </td>
-                    </form>
-                </tr>
-                {% endfor %}
-            </tbody>    
-            
-        </table>
-    </body>
+    document.getElementById('crear-usuario-form').onsubmit = function() {
+        const rut = document.getElementById('rut_usuario').value.trim();
+        const nombre = document.getElementById('nombre').value.trim();
+        const apellido = document.getElementById('apellido').value.trim();
+        const correo = document.getElementById('correo').value.trim();
+        const telefono = document.getElementById('telefono_hidden').value.trim();
+        const rol = document.getElementById('rol').value;
+
+        if (!rut) {
+            alert('El RUT es obligatorio.');
+            return false;
+        }
+        if (rut.length > 12) {
+            alert('El RUT no puede tener más de 12 caracteres.');
+            return false;
+        }
+        if (!nombre) {
+            alert('El nombre es obligatorio.');
+            return false;
+        }
+        if (nombre.length > 20) {
+            alert('El nombre no puede tener más de 20 caracteres.');
+            return false;
+        }
+        if (!apellido) {
+            alert('El apellido es obligatorio.');
+            return false;
+        }
+        if (apellido.length > 20) {
+            alert('El apellido no puede tener más de 20 caracteres.');
+            return false;
+        }
+        if (!correo) {
+            alert('El correo es obligatorio.');
+            return false;
+        }
+        if (correo.length > 50) {
+            alert('El correo no puede tener más de 50 caracteres.');
+            return false;
+        }
+        if (!telefono) {
+            alert('El teléfono es obligatorio.');
+            return false;
+        }
+        if (!/^\d{9}$/.test(telefono)) {
+            alert('El teléfono debe tener 9 dígitos (sin +56).');
+            return false;
+        }
+        if (!rol) {
+            alert('Debe seleccionar un rol.');
+            return false;
+        }
+        if (/\d/.test(nombre)) {
+            alert('El nombre no puede contener números.');
+            return false;
+        }
+        if (/\d/.test(apellido)) {
+            alert('El apellido no puede contener números.');
+            return false;
+        }
+        if (/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/.test(nombre)) {
+            alert('El nombre solo puede contener letras y espacios.');
+            return false;
+        }
+        if (/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/.test(apellido)) {
+            alert('El apellido solo puede contener letras y espacios.');
+            return false;
+        }
+        return true;
+    };
+
+    document.getElementById('buscar-usuario-form').onsubmit = function() {
+        const buscarRut = document.getElementById('buscar_rut').value.trim();
+        if (buscarRut.length > 12) {
+            alert('El RUT de búsqueda no puede tener más de 12 caracteres.');
+            return false;
+        }
+        return true;
+    };
+
+    document.querySelectorAll('.actualizar-usuario-form').forEach(function(form) {
+        form.onsubmit = function() {
+            const nombre = form.querySelector('input[name="nombre"]').value.trim();
+            const apellido = form.querySelector('input[name="apellido"]').value.trim();
+            const correo = form.querySelector('input[name="correo"]').value.trim();
+            const telefono = form.querySelector('input[name="telefono"]').value.trim();
+            if (!nombre) {
+                alert('El nombre es obligatorio.');
+                return false;
+            }
+            if (nombre.length > 20) {
+                alert('El nombre no puede tener más de 20 caracteres.');
+                return false;
+            }
+            if (!apellido) {
+                alert('El apellido es obligatorio.');
+                return false;
+            }
+            if (apellido.length > 20) {
+                alert('El apellido no puede tener más de 20 caracteres.');
+                return false;
+            }
+            if (!correo) {
+                alert('El correo es obligatorio.');
+                return false;
+            }
+            if (correo.length > 50) {
+                alert('El correo no puede tener más de 50 caracteres.');
+                return false;
+            }
+            if (!telefono) {
+                alert('El teléfono es obligatorio.');
+                return false;
+            }
+            if (!/^\d{9}$/.test(telefono)) {
+                alert('El teléfono debe tener 9 dígitos (sin +56).');
+                return false;
+            }
+            if (/\d/.test(nombre)) {
+                alert('El nombre no puede contener números.');
+                return false;
+            }
+            if (/\d/.test(apellido)) {
+                alert('El apellido no puede contener números.');
+                return false;
+            }
+            if (/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/.test(nombre)) {
+                alert('El nombre solo puede contener letras y espacios.');
+                return false;
+            }
+            if (/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/.test(apellido)) {
+                alert('El apellido solo puede contener letras y espacios.');
+                return false;
+            }
+            return true;
+        };
+    });
+
+    function formatearRut(rut) {
+        rut = rut.replace(/[^\dkK]/g, '').toUpperCase();
+        if (rut.length === 0) return '';
+        let cuerpo = rut.slice(0, -1);
+        let dv = rut.slice(-1);
+        cuerpo = cuerpo.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+        return cuerpo + '-' + dv;
+    }
+
+    document.getElementById('rut_usuario').addEventListener('input', function(e) {
+        let val = e.target.value.replace(/\./g, '').replace(/-/g, '').replace(/\s/g, '');
+        if (val.length > 1) {
+            e.target.value = formatearRut(val);
+        } else {
+            e.target.value = val;
+        }
+    });
+
+    document.querySelectorAll('input[name="rut_usuario"]').forEach(function(input) {
+        input.addEventListener('input', function(e) {
+            let val = e.target.value.replace(/\./g, '').replace(/-/g, '').replace(/\s/g, '');
+            if (val.length > 1) {
+                e.target.value = formatearRut(val);
+            } else {
+                e.target.value = val;
+            }
+        });
+    });
+
+    document.getElementById('telefono').addEventListener('input', function(e) {
+        let val = e.target.value.replace(/[^0-9]/g, '');
+        val = val.slice(0, 9);
+        let formatted = '';
+        if (val.length > 0) formatted += val.slice(0, 1);
+        if (val.length > 1) formatted += ' ' + val.slice(1, 5);
+        if (val.length > 5) formatted += ' ' + val.slice(5, 9);
+        e.target.value = formatted.trim();
+    });
+
+    document.querySelectorAll('input[name="telefono"]').forEach(function(input) {
+        input.addEventListener('input', function(e) {
+            let val = e.target.value.replace(/\D/g, '');
+            if (!val.startsWith('56')) {
+                val = '56' + val.replace(/^56*/, '');
+            }
+            val = val.slice(0, 12);
+            let formatted = '+56';
+            if (val.length > 2) formatted += ' ' + val.slice(2, 3);
+            if (val.length > 3) formatted += ' ' + val.slice(3, 7);
+            if (val.length > 7) formatted += ' ' + val.slice(7, 11);
+            if (val.length > 11) formatted += ' ' + val.slice(11, 13);
+            if (val.length > 13) formatted += ' ' + val.slice(13, 15);
+            e.target.value = formatted.trim();
+        });
+    });
+
+    // Para edición en la tabla
+    document.querySelectorAll('.telefono-input').forEach(function(input) {
+        let td = input.closest('td');
+        let prefix = td.querySelector('.telefono-prefix');
+        input.addEventListener('input', function(e) {
+            let val = e.target.value.replace(/[^0-9]/g, '');
+            val = val.slice(0, 9);
+            let formatted = '';
+            if (val.length > 0) formatted += val.slice(0, 1);
+            if (val.length > 1) formatted += ' ' + val.slice(1, 5);
+            if (val.length > 5) formatted += ' ' + val.slice(5, 9);
+            e.target.value = formatted.trim();
+        });
+    });
+    </script>
+</body>
 </html>

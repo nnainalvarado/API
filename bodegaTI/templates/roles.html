@@ -15,28 +15,25 @@
         <div class="alert alert-info">{{ mensaje }}</div>
     {% endif %}
 
-    <!-- Formulario para crear un nuevo rol -->
-    <form method="POST">
+    <form method="POST" id="crear-rol-form">
         {% csrf_token %}
         <h4>Ingresar Rol</h4>
-        <input type="text" name="nombre" placeholder="Nombre del Rol" required>
-        <input type="text" name="permisos" placeholder="Permiso" required>
+        <input type="text" name="nombre" id="nombre-rol" placeholder="Nombre del Rol" required maxlength="20">
+        <input type="text" name="permisos" id="permisos-rol" placeholder="Permiso" required maxlength="30">
         <button type="submit" name="crear" class="btn btn-primary btn-sm">Crear</button>
     </form>
 
     <hr>
 
-    <!-- Formulario para buscar un rol -->
-    <form method="POST">
+    <form method="POST" id="buscar-rol-form">
         {% csrf_token %}
         <h4>Buscar Rol</h4>
-        <input type="text" name="buscarNombre" placeholder="Rol a Buscar">
+        <input type="text" name="buscarNombre" id="buscar-nombre" placeholder="Rol a Buscar" maxlength="20">
         <button type="submit" name="buscar" class="btn btn-info btn-sm">Buscar</button>
     </form>
 
     <hr>
 
-    <!-- Lista de roles existentes -->
     <h4>Lista de Roles</h4>
     <table class="table table-bordered">
         <thead>
@@ -49,10 +46,10 @@
         <tbody>
             {% for r in roles %}
             <tr>
-                <form method="POST">
+                <form method="POST" class="actualizar-rol-form">
                     {% csrf_token %}
-                    <td><input type="text" name="nombre" value="{{ r.nombre }}"></td>
-                    <td><input type="text" name="permisos" value="{{ r.permisos }}"></td>
+                    <td><input type="text" name="nombre" value="{{ r.nombre }}" required maxlength="20"></td>
+                    <td><input type="text" name="permisos" value="{{ r.permisos }}" required maxlength="30"></td>
                     <td>
                         <input type="hidden" name="id_rol" value="{{ r.id }}">
                         <button type="submit" name="actualizar" class="btn btn-warning btn-sm">Actualizar</button>
@@ -63,10 +60,8 @@
         </tbody>
     </table>
 
-
     <hr>
 
-    <!-- Asignar roles a usuarios -->
     <h4>Asignar Roles</h4>
     <table class="table table-bordered">
         <thead>
@@ -80,12 +75,10 @@
             {% for usuario in usuarios %}
             <tr>
                 <td>{{ usuario.nombre }} {{ usuario.apellido }}</td>
-
-                <!-- Rol actual del usuario -->
                 <td>
                     {% if usuario.rol %}
                         {{ usuario.rol.nombre }}
-                        <form method="POST" style="display:inline;">
+                        <form method="POST" style="display:inline;" class="desasignar-rol-form">
                             {% csrf_token %}
                             <button type="submit" name="desasignar" value="{{ usuario.id }}" class="btn btn-sm btn-outline-danger ml-2">Desasignar</button>
                         </form>
@@ -93,9 +86,8 @@
                         <em>Sin rol asignado</em>
                     {% endif %}
                 </td>
-
                 <td>
-                    <form method="POST" class="form-inline">
+                    <form method="POST" class="form-inline asignar-rol-form">
                         {% csrf_token %}
                         <select name="id_rol" class="form-control form-control-sm mr-2" required>
                             <option value="" disabled selected>Seleccione un rol</option>
@@ -111,5 +103,73 @@
             {% endfor %}
         </tbody>
     </table>
+
+    <script>
+    document.getElementById('crear-rol-form').onsubmit = function(e) {
+        const nombre = document.getElementById('nombre-rol').value.trim();
+        const permisos = document.getElementById('permisos-rol').value.trim();
+        if (!nombre) {
+            alert('El nombre del rol es obligatorio.');
+            return false;
+        }
+        if (!permisos) {
+            alert('El permiso es obligatorio.');
+            return false;
+        }
+        if (nombre.length > 20) {
+            alert('El nombre del rol no puede tener más de 20 caracteres.');
+            return false;
+        }
+        if (permisos.length > 30) {
+            alert('El permiso no puede tener más de 30 caracteres.');
+            return false;
+        }
+        return true;
+    };
+
+    document.getElementById('buscar-rol-form').onsubmit = function(e) {
+        const buscar = document.getElementById('buscar-nombre').value.trim();
+        if (buscar.length > 20) {
+            alert('El nombre a buscar no puede tener más de 20 caracteres.');
+            return false;
+        }
+        return true;
+    };
+
+    document.querySelectorAll('.actualizar-rol-form').forEach(function(form) {
+        form.onsubmit = function(e) {
+            const nombre = form.querySelector('input[name="nombre"]').value.trim();
+            const permisos = form.querySelector('input[name="permisos"]').value.trim();
+            if (!nombre) {
+                alert('El nombre del rol es obligatorio.');
+                return false;
+            }
+            if (!permisos) {
+                alert('El permiso es obligatorio.');
+                return false;
+            }
+            if (nombre.length > 20) {
+                alert('El nombre del rol no puede tener más de 20 caracteres.');
+                return false;
+            }
+            if (permisos.length > 30) {
+                alert('El permiso no puede tener más de 30 caracteres.');
+                return false;
+            }
+            return true;
+        };
+    });
+
+    document.querySelectorAll('.asignar-rol-form').forEach(function(form) {
+        form.onsubmit = function(e) {
+            const select = form.querySelector('select[name="id_rol"]');
+            if (!select.value) {
+                alert('Debe seleccionar un rol.');
+                return false;
+            }
+            return true;
+        };
+    });
+    </script>
 </body>
 </html>
