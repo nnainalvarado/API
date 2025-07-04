@@ -19,12 +19,24 @@ from openpyxl.utils import get_column_letter
 from openpyxl.styles import Border, Side, Font, Alignment, PatternFill
 from django.db.models import Q, Count, Sum
 from django.core.paginator import Paginator
+from app.decoradore import permiso_requerido
 
+
+from django.shortcuts import redirect
+
+def login_requerido(view_func):
+    def wrapper(request, *args, **kwargs):
+        if not request.session.get('usuario_id'):
+            return redirect('login')
+        return view_func(request, *args, **kwargs)
+    return wrapper
+
+@login_requerido
 def inicio(request):
-   
     return render(request, "inicio.html")
 
-def administrarRol(request):
+@permiso_requerido(["Todo el sistema"])
+def administrarRol(request, solo_lectura=False):
     mensaje = ""
 
     usuario_id = request.session.get('usuario_id')
@@ -89,7 +101,8 @@ def administrarRol(request):
         "mensaje": mensaje
     })
 
-def administrar_usuarios(request):
+@permiso_requerido(["Todo el sistema"])
+def administrar_usuarios(request, solo_lectura=False):
     mensaje = ""
     roles=rol.objects.all()
 
@@ -182,8 +195,21 @@ def registrarse(request):
 
         if not password:
             return render(request, "registrar.html", {'error': 'Debe ingresar una contraseña', 'roles': roles})
+        if len(password) < 8 or not any(c.isdigit() for c in password) or not any(c.isupper() for c in password):
+            return render(request, "registrar.html", {
+                'error': 'La contraseña debe tener al menos 8 caracteres, incluir un número y una letra mayúscula.',
+                'roles': roles
+            })
         if usuarios.objects.filter(rut_usuario=rut).exists():
-            return render(request, "registrar.html", {'error': 'El RUT ya está registrado', 'roles': roles})
+            return render(request, "registrar.html", {
+                'error': 'El RUT ya está registrado',
+                'roles': roles,
+                'rut_usuario': rut,
+                'nombre': nombre,
+                'apellido': apellido,
+                'correo': correo,
+                'numero': numero,
+            })
         if usuarios.objects.filter(correo=correo).exists():
             return render(request, "registrar.html", {'error': 'El correo ya está registrado', 'roles': roles})
 
@@ -230,31 +256,64 @@ def recuperar_contraseña(request):
 
     return render(request, 'recuperar.html')
 
-def administrar_equipos(request):
+def usuario_actual(request):
+    usuario_id = request.session.get('usuario_id')
+    if not usuario_id:
+        return redirect(None)
+    
+    return get_object_or_404(usuarios, id=usuario_id)
+
+def perfil(request):
+    usuario = usuario_actual(request)
+    if not usuario:
+        return redirect('login')
+    
+    if request.method == "POST":
+        nombre = request.POST.get("nombre", '').strip()
+        apellido = request.POST.get("apellido", '').strip()
+        correo = request.POST.get("correo", '').strip()
+        telefono = request.POST.get("telefono")
+
+        usuario.nombre = nombre
+        usuario.apellido = apellido
+        usuario.correo = correo
+        usuario.telefono = telefono
+        usuario.save()
+
+        return render(request, "perfil.html", {"usuario": usuario, "mensaje": "Perfil actualizado exitosamente."})
+
+    return render(request, "perfil.html", {"usuario": usuario})
+
+def cambiar_contraseña(request):
+    usuario = usuario_actual(request)
+    if not usuario:
+        return redirect('login')
+
+    if request.method == "POST":
+        contraseña_actual = request.POST.get("contraseña_actual", '').strip()
+        nueva_contraseña = request.POST.get("nueva_contraseña", '').strip()
+        confirmar_contraseña = request.POST.get("confirmar_contraseña", '').strip()
+
+        if not usuario.check_password(contraseña_actual):
+            return render(request, "cambiar_contraseña.html", {"usuario": usuario, "error": "Contraseña actual incorrecta."})
+
+        if nueva_contraseña != confirmar_contraseña:
+            return render(request, "cambiar_contraseña.html", {"usuario": usuario, "error": "Las contraseñas no coinciden."})
+
+        usuario.set_password(nueva_contraseña)
+        usuario.save()
+        return render(request, "cambiar_contraseña.html", {"usuario": usuario, "mensaje": "Contraseña cambiada exitosamente."})
+
+    return render(request, "cambiar_contraseña.html", {"usuario": usuario})
+
+@permiso_requerido(["Todo el sistema", "Solo equipos, insumos y stock"],permisos_solo_lectura=["Solo lectura"])
+
+def administrar_equipos(request, solo_lectura=False):
     mensaje = ""
     listarE=equipos.objects.all()
 
     if request.method == "POST":
-        if "crear" in request.POST:
-            categoria = request.POST.get("categoria")
-            modelo = request.POST.get("modelo")
-            numeroSerie = request.POST.get("numero_serie")
-            caracteristicas = request.POST.get("caracteristicas")
-            estado = request.POST.get("estado")
-            cantidad = request.POST.get("cantidad")
-
-            nuevoE= equipos(
-                categoria=categoria,
-                modelo=modelo,
-                numeroSerie=numeroSerie,
-                caracteristicas=caracteristicas,
-                estado=estado,
-                cantidad=cantidad
-            )
-            nuevoE.save()
-            mensaje = "Equipo creado exitosamente."
-
-        elif "buscar" in request.POST:
+        if "buscar" in request.POST:
             codigo = request.POST.get("buscar_codigo")
             try:
                 codigo_barras = codigoBarras.objects.get(codigo_barras_id=int(codigo))
@@ -264,64 +323,71 @@ def administrar_equipos(request):
             except codigoBarras.DoesNotExist:
                 listarE = []
                 mensaje = "Equipo no encontrado."
+        elif solo_lectura:
+            mensaje = "No tienes permiso para realizar esta acción."
+            return render(request, "equipos.html", {"equipos": listarE, "mensaje": mensaje, "solo_lectura": solo_lectura})
+        else:
+            if "crear" in request.POST:
+                categoria = request.POST.get("categoria")
+                modelo = request.POST.get("modelo")
+                numeroSerie = request.POST.get("numero_serie")
+                caracteristicas = request.POST.get("caracteristicas")
+                estado = request.POST.get("estado")
+                cantidad = request.POST.get("cantidad")
 
-        elif "actualizar" in request.POST:
-            id_equipo = request.POST.get("id_equipo")
-            equipo = get_object_or_404(equipos, id=id_equipo)
-            equipo.categoria = request.POST.get("categoria")
-            equipo.modelo = request.POST.get("modelo")
-            equipo.caracteristicas = request.POST.get("caracteristicas")
-            equipo.save()
-            mensaje = "Equipo actualizado exitosamente."
+                nuevoE= equipos(
+                    categoria=categoria,
+                    modelo=modelo,
+                    numeroSerie=numeroSerie,
+                    caracteristicas=caracteristicas,
+                    estado=estado,
+                    cantidad=cantidad
+                )
+                nuevoE.save()
+                mensaje = "Equipo creado exitosamente."
 
-        elif "actualizarStock" in request.POST:
-            id_equipo = request.POST.get("id_equipo")
-            nCantidad = request.POST.get("nueva_cantidad")
-            try:
-                equipo = equipos.objects.get(id=id_equipo)
-                equipo.cantidad = nCantidad
+            elif "actualizar" in request.POST:
+                id_equipo = request.POST.get("id_equipo")
+                equipo = get_object_or_404(equipos, id=id_equipo)
+                equipo.categoria = request.POST.get("categoria")
+                equipo.modelo = request.POST.get("modelo")
+                equipo.caracteristicas = request.POST.get("caracteristicas")
                 equipo.save()
-                mensaje = "Cantidad de equipo actualizada exitosamente."
-            except equipos.DoesNotExist:
-                mensaje = "Equipo no encontrado."
+                mensaje = "Equipo actualizado exitosamente."
 
-        elif "cambiarEstado" in request.POST:
-            id_equipo = request.POST.get("id_equipo")
-            equipo = get_object_or_404(equipos, id=id_equipo)
-            equipo.estado = "noDisponible" if equipo.estado == "disponible" else "disponible"
-            equipo.save()
-            mensaje = f"Equipo {'Disponible' if equipo.estado == 'disponible' else 'No disponible'}."
+            elif "actualizarStock" in request.POST:
+                id_equipo = request.POST.get("id_equipo")
+                nCantidad = request.POST.get("nueva_cantidad")
+                try:
+                    equipo = equipos.objects.get(id=id_equipo)
+                    equipo.cantidad = nCantidad
+                    equipo.save()
+                    mensaje = "Cantidad de equipo actualizada exitosamente."
+                except equipos.DoesNotExist:
+                    mensaje = "Equipo no encontrado."
 
-        elif "mantencion" in request.POST:
-            id_equipo = request.POST.get("id_equipo")
-            equipo = get_object_or_404(equipos, id=id_equipo)
-            equipo.estado = "mantencion"
-            equipo.save()
-            mensaje = f"Equipo en Mantencion."
+            elif "cambiarEstado" in request.POST:
+                id_equipo = request.POST.get("id_equipo")
+                equipo = get_object_or_404(equipos, id=id_equipo)
+                equipo.estado = "noDisponible" if equipo.estado == "disponible" else "disponible"
+                equipo.save()
+                mensaje = f"Equipo {'Disponible' if equipo.estado == 'disponible' else 'No disponible'}."
 
-    return render(request, "equipos.html", {"equipos": listarE, "mensaje": mensaje})
+            elif "mantencion" in request.POST:
+                id_equipo = request.POST.get("id_equipo")
+                equipo = get_object_or_404(equipos, id=id_equipo)
+                equipo.estado = "mantencion"
+                equipo.save()
+                mensaje = f"Equipo en Mantencion."
 
-def administrar_insumos(request):
+    return render(request, "equipos.html", {"equipos": listarE, "mensaje": mensaje, "solo_lectura": solo_lectura})
+
+@permiso_requerido(["Todo el sistema", "Solo equipos, insumos y stock"], permisos_solo_lectura=["Solo lectura"])
+def administrar_insumos(request, solo_lectura=False):
     mensaje = ""
     listarI=insumos.objects.all()
-
     if request.method == "POST":
-        if "crear" in request.POST:
-            nombre = request.POST.get("nombre")
-            categoria = request.POST.get("categoria")
-            cantidad = request.POST.get("cantidad")
-            estado = request.POST.get("estado")
-
-            nuevoI= insumos(
-                nombre=nombre,
-                categoria=categoria,
-                cantidad=cantidad,
-                estado=estado
-            )
-            nuevoI.save()
-            mensaje = "Insumo creado exitosamente."
-
-        elif "buscar" in request.POST:
+        if "buscar" in request.POST:    
             codigo = request.POST.get("buscar_codigo")
             try:
                 codigo_barras = codigoBarras.objects.get(codigo_barras_id=int(codigo))
@@ -330,36 +396,56 @@ def administrar_insumos(request):
             except codigoBarras.DoesNotExist:
                 listarI = []
                 mensaje = "Insumo no encontrado."
+        elif solo_lectura:
+            mensaje = "No tienes permiso para realizar esta acción."
+            return render(request, "insumo.html", {"insumos": listarI, "mensaje": mensaje, "solo_lectura": solo_lectura})
+        else:
+            if "crear" in request.POST:
+                nombre = request.POST.get("nombre")
+                categoria = request.POST.get("categoria")
+                cantidad = request.POST.get("cantidad")
+                estado = request.POST.get("estado")
 
-        elif "actualizar" in request.POST:
-            id_insumo = request.POST.get("id_insumo")
-            insumo = get_object_or_404(insumos, id=id_insumo)
-            insumo.nombre = request.POST.get("nombre")
-            insumo.categoria = request.POST.get("categoria")
-            insumo.save()
-            mensaje = "Insumo actualizado exitosamente."
+                nuevoI= insumos(
+                    nombre=nombre,
+                    categoria=categoria,
+                    cantidad=cantidad,
+                    estado=estado
+                )
+                nuevoI.save()
+                mensaje = "Insumo creado exitosamente."
 
-        elif "actualizarStock" in request.POST:
-            id_insumo = request.POST.get("id_insumo")
-            nInsumo = request.POST.get("nuevo_insumo")
-            try:
-                insumo = insumos.objects.get(id=id_insumo)
-                insumo.cantidad = nInsumo
+            elif "actualizar" in request.POST:
+                id_insumo = request.POST.get("id_insumo")
+                insumo = get_object_or_404(insumos, id=id_insumo)
+                insumo.nombre = request.POST.get("nombre")
+                insumo.categoria = request.POST.get("categoria")
+                insumo.cantidad = request.POST.get("cantidad")
+                insumo.estado = request.POST.get("estado")
                 insumo.save()
-                mensaje = "Cantidad de insumos actualizada exitosamente."
-            except insumos.DoesNotExist:
-                mensaje = "Insumo no encontrado."
+                mensaje = "Insumo actualizado exitosamente."
 
-        elif "cambiarEstado" in request.POST:
-            id_insumo = request.POST.get("id_insumo")
-            insumo = get_object_or_404(insumos, id=id_insumo)
-            insumo.estado = "noDisponible" if insumo.estado == "disponible" else "disponible"
-            insumo.save()
-            mensaje = f"Insumo {'Disponible' if insumo.estado == 'disponible' else 'No disponible'}."
+            elif "actualizarStock" in request.POST:
+                id_insumo = request.POST.get("id_insumo")
+                nInsumo = request.POST.get("nInsumo")
+                try:
+                    insumo = insumos.objects.get(id=id_insumo)
+                    insumo.cantidad = nInsumo
+                    insumo.save()
+                    mensaje = "Cantidad de insumos actualizada exitosamente."
+                except insumos.DoesNotExist:
+                    mensaje = "Insumo no encontrado."
 
-    return render(request, "insumo.html", {"insumos": listarI, "mensaje": mensaje})
+            elif "cambiarEstado" in request.POST:
+                id_insumo = request.POST.get("id_insumo")
+                insumo = get_object_or_404(insumos, id=id_insumo)
+                insumo.estado = "noDisponible" if insumo.estado == "disponible" else "disponible"
+                insumo.save()
+                mensaje = f"Insumo {'Disponible' if insumo.estado == 'disponible' else 'No disponible'}."
+    return render(request, "insumo.html", {"insumos": listarI, "mensaje": mensaje, "solo_lectura": solo_lectura})
 
-def buscar_codigo_barras(request):
+@permiso_requerido(["Todo el sistema", "Solo equipos, insumos y stock"], permisos_solo_lectura=["Solo lectura"])
+def buscar_codigo_barras(request, solo_lectura=False):
     res=None
     mensaje = ""
 
@@ -395,12 +481,15 @@ def color_fila(fila, cantidad, borde):
     for celda in fila:
         celda.fill = PatternFill(start_color=color, end_color=color, fill_type="solid")
 
-def reporteStock(request):
+
+@permiso_requerido(["Todo el sistema", "Solo equipos, insumos y stock"], permisos_solo_lectura=["Solo lectura"])
+def reporteStock(request, solo_lectura=False):
     listarE = equipos.objects.all()
     listarI = insumos.objects.all()
     return render(request, "reporte.html", {"equipos": listarE, "insumos": listarI})
 
-def exportarStock(request):
+@permiso_requerido(["Todo el sistema", "Solo equipos, insumos y stock"], permisos_solo_lectura=["Solo lectura"])
+def exportarStock(request, solo_lectura=False):
     listarE = equipos.objects.select_related('codigo').all()
     listarI = insumos.objects.select_related('codigo').all()
 
@@ -485,7 +574,9 @@ def exportarStock(request):
     wb.save(response)
     return response
 
-def administrar_prestamos(request):
+
+@permiso_requerido(["Todo el sistema", "Solo préstamos"],permisos_solo_lectura=["Solo lectura"])
+def administrar_prestamos(request, solo_lectura=False):
     mensaje = ""
     prestamos_lista = prestamos.objects.select_related("usuario").all()
     usuarios_lista = usuarios.objects.filter(estado=True)
@@ -496,97 +587,16 @@ def administrar_prestamos(request):
     filtros_aplicados = {}
     mostrar_estadisticas = False
 
+    hoy = timezone.now().date()
+
+    for p in prestamos_lista:
+        if p.fechaDevolucion:
+            p.dias_restantes=(p.fechaDevolucion - hoy).days
+        else:
+            p.dias_restantes = None
+
     if request.method == "POST":
-        if "crear" in request.POST:
-            usuario_id = request.POST.get("id_usuario")
-            areaDestino = request.POST.get("areaDestino")
-            motivo = request.POST.get("motivo")
-            fechaEntrega = request.POST.get("fechaEntrega")
-            fechaDevolucion = request.POST.get("fechaDevolucion")
-            estado = request.POST.get("estado")
-
-            tipos = request.POST.getlist("tipo")
-            codigos = request.POST.getlist("codigo_barras")
-            cantidades = request.POST.getlist("cantidad")
-
-            if not tipos or not codigos or not cantidades or len(tipos) != len(codigos) or len(tipos) != len(cantidades):
-                mensaje = "❌ Debe agregar al menos un equipo o insumo y especificar la cantidad."
-            else:
-                try:
-                    with transaction.atomic():
-                        nPrestamo = prestamos.objects.create(
-                            usuario_id=usuario_id,
-                            areaDestino=areaDestino,
-                            motivo=motivo,
-                            fechaEntrega=fechaEntrega,
-                            fechaDevolucion=fechaDevolucion,
-                            estado=estado
-                        )
-                        for tipo, codigo_id, cantidad_str in zip(tipos, codigos, cantidades):
-                            cantidad = int(cantidad_str)
-                            detallePrestamo.objects.create(
-                                prestamo=nPrestamo,
-                                tipo=tipo,
-                                codigo_id=codigo_id,
-                                cantidad=cantidad
-                            )
-                            if tipo == "equipo":
-                                equipo = get_object_or_404(equipos, codigo_id=codigo_id)
-                                if equipo.cantidad < cantidad:
-                                    raise ValueError(f"No hay suficiente stock de '{equipo.modelo}'. Disponible: {equipo.cantidad}")
-                                equipo.cantidad -= cantidad
-                                if equipo.cantidad == 0:
-                                    equipo.estado = "noDisponible"
-                                equipo.save()
-                            elif tipo == "insumo":
-                                insumo = get_object_or_404(insumos, codigo_id=codigo_id)
-                                if insumo.cantidad < cantidad:
-                                    raise ValueError(f"No hay suficiente stock de '{insumo.nombre}'. Disponible: {insumo.cantidad}")
-                                insumo.cantidad -= cantidad
-                                if insumo.cantidad == 0:
-                                    insumo.estado = "noDisponible"
-                                insumo.save()
-                        mensaje = "✅ Préstamo registrado exitosamente."
-                except Exception as e:
-                    mensaje = f"❌ Error: {str(e)}"
-
-        elif "actualizar" in request.POST:
-            id_prestamo = request.POST.get("id_prestamo")
-            fecha_devolucion = request.POST.get("fecha_devolucion")
-            try:
-                prestamo = get_object_or_404(prestamos, id=id_prestamo)
-                prestamo.fechaDevolucion = fecha_devolucion
-                prestamo.save()
-                mensaje = "✅ Fecha de devolución actualizada."
-            except Exception as e:
-                mensaje = f"❌ Error al actualizar: {str(e)}"
-
-        elif "finalizar" in request.POST:
-            id_prestamo = request.POST.get("id_prestamo")
-            try:
-                with transaction.atomic():
-                    prestamo = get_object_or_404(prestamos, id=id_prestamo)
-                    detalles = detallePrestamo.objects.filter(prestamo=prestamo)
-                    for detalle in detalles:
-                        if detalle.tipo == "equipo":
-                            equipo = get_object_or_404(equipos, codigo_id=detalle.codigo_id)
-                            equipo.cantidad += detalle.cantidad
-                            equipo.estado = "disponible"
-                            equipo.save()
-                        elif detalle.tipo == "insumo":
-                            insumo = get_object_or_404(insumos, codigo_id=detalle.codigo_id)
-                            insumo.cantidad += detalle.cantidad
-                            if insumo.cantidad > 0:
-                                insumo.estado = "disponible"
-                            insumo.save()
-                    prestamo.estado = "devuelto"
-                    prestamo.fechaDevolucion = timezone.now().date()
-                    prestamo.save()
-                    mensaje = "✅ Préstamo finalizado y stock actualizado."
-            except Exception as e:
-                mensaje = f"❌ Error al finalizar: {str(e)}"
-
-        elif "buscar_usuario" in request.POST:
+        if "buscar_usuario" in request.POST:
             buscar_usuario = request.POST.get("buscar_usuario")
             prestamos_lista = prestamos.objects.filter(usuario_id=buscar_usuario).select_related("usuario")
             filtros_aplicados['usuario'] = buscar_usuario
@@ -690,12 +700,124 @@ def administrar_prestamos(request):
             mensaje = "📊 Estadísticas generales mostradas"
 
         elif "exportar_filtrado" in request.POST:
-            return exportar_prestamos_excel(prestamos_lista)
+            return exportar_prestamos_excel(request)
 
         elif "limpiar_filtros" in request.POST:
             prestamos_lista = prestamos.objects.select_related("usuario").all()
             filtros_aplicados = {}
             mensaje = "🧹 Filtros limpiados"
+        elif "buscar" in request.POST:    
+            codigo = request.POST.get("buscar_codigo")
+            try:
+                prestamo = prestamos.objects.get(id=int(codigo))
+                listarI = detallePrestamo.objects.filter(prestamo=prestamo)
+                mensaje = f"Resultados para el ID de préstamo '{codigo}':"
+            except prestamos.DoesNotExist:
+                listarI = []
+                mensaje = "Préstamo no encontrado."
+        elif solo_lectura:
+            mensaje = "No tienes permiso para realizar esta acción."
+            return render(request, "prestamos.html", {
+                "prestamos": prestamos_lista,
+                "usuarios": usuarios_lista,
+                "codigos": codigos_lista,
+                "equipos": equipos_lista,
+                "insumos": insumos_lista,
+                "mensaje": mensaje,
+                "solo_lectura": solo_lectura,
+                "filtros_aplicados": filtros_aplicados,
+                "mostrar_estadisticas": mostrar_estadisticas,
+                "today": hoy,
+                "today_plus": hoy + timedelta(days=3)
+            })
+        if "crear" in request.POST:
+            usuario_id = request.POST.get("id_usuario")
+            areaDestino = request.POST.get("areaDestino")
+            motivo = request.POST.get("motivo")
+            fechaEntrega = request.POST.get("fechaEntrega")
+            fechaDevolucion = request.POST.get("fechaDevolucion")
+            estado = request.POST.get("estado")
+
+            tipos = request.POST.getlist("tipo")
+            codigos = request.POST.getlist("codigo_barras")
+            cantidades = request.POST.getlist("cantidad")
+
+            if not tipos or not codigos or not cantidades or len(tipos) != len(codigos) or len(tipos) != len(cantidades):
+                mensaje = "❌ Debe agregar al menos un equipo o insumo y especificar la cantidad."
+            else:
+                try:
+                    with transaction.atomic():
+                        nPrestamo = prestamos.objects.create(
+                            usuario_id=usuario_id,
+                            areaDestino=areaDestino,
+                            motivo=motivo,
+                            fechaEntrega=fechaEntrega,
+                            fechaDevolucion=fechaDevolucion,
+                            estado=estado
+                        )
+                        for tipo, codigo_id, cantidad_str in zip(tipos, codigos, cantidades):
+                            cantidad = int(cantidad_str)
+                            detallePrestamo.objects.create(
+                                prestamo=nPrestamo,
+                                tipo=tipo,
+                                codigo_id=codigo_id,
+                                cantidad=cantidad
+                            )
+                            if tipo == "equipo":
+                                equipo = get_object_or_404(equipos, codigo_id=codigo_id)
+                                if equipo.cantidad < cantidad:
+                                    raise ValueError(f"No hay suficiente stock de '{equipo.modelo}'. Disponible: {equipo.cantidad}")
+                                equipo.cantidad -= cantidad
+                                if equipo.cantidad == 0:
+                                    equipo.estado = "noDisponible"
+                                equipo.save()
+                            elif tipo == "insumo":
+                                insumo = get_object_or_404(insumos, codigo_id=codigo_id)
+                                if insumo.cantidad < cantidad:
+                                    raise ValueError(f"No hay suficiente stock de '{insumo.nombre}'. Disponible: {insumo.cantidad}")
+                                insumo.cantidad -= cantidad
+                                if insumo.cantidad == 0:
+                                    insumo.estado = "noDisponible"
+                                insumo.save()
+                        mensaje = "✅ Préstamo registrado exitosamente."
+                except Exception as e:
+                    mensaje = f"❌ Error: {str(e)}"
+
+        elif "actualizar" in request.POST:
+            id_prestamo = request.POST.get("id_prestamo")
+            fecha_devolucion = request.POST.get("fecha_devolucion")
+            try:
+                prestamo = get_object_or_404(prestamos, id=id_prestamo)
+                prestamo.fechaDevolucion = fecha_devolucion
+                prestamo.save()
+                mensaje = "✅ Fecha de devolución actualizada."
+            except Exception as e:
+                mensaje = f"❌ Error al actualizar: {str(e)}"
+
+        elif "finalizar" in request.POST:
+            id_prestamo = request.POST.get("id_prestamo")
+            try:
+                with transaction.atomic():
+                    prestamo = get_object_or_404(prestamos, id=id_prestamo)
+                    detalles = detallePrestamo.objects.filter(prestamo=prestamo)
+                    for detalle in detalles:
+                        if detalle.tipo == "equipo":
+                            equipo = get_object_or_404(equipos, codigo_id=detalle.codigo_id)
+                            equipo.cantidad += detalle.cantidad
+                            equipo.estado = "disponible"
+                            equipo.save()
+                        elif detalle.tipo == "insumo":
+                            insumo = get_object_or_404(insumos, codigo_id=detalle.codigo_id)
+                            insumo.cantidad += detalle.cantidad
+                            if insumo.cantidad > 0:
+                                insumo.estado = "disponible"
+                            insumo.save()
+                    prestamo.estado = "devuelto"
+                    prestamo.fechaDevolucion = timezone.now().date()
+                    prestamo.save()
+                    mensaje = "✅ Préstamo finalizado y stock actualizado."
+            except Exception as e:
+                mensaje = f"❌ Error al finalizar: {str(e)}"
 
         elif "marcar_urgente" in request.POST:
             id_prestamo = request.POST.get("id_prestamo")
@@ -771,7 +893,7 @@ def administrar_prestamos(request):
         }
 
     return render(request, "prestamos.html", {
-        "prestamos": page_obj,
+        "prestamos": prestamos_lista,
         "prestamos_gestionar": page_obj_gestionar,
         "usuarios": usuarios_lista,
         "codigos": codigos_lista,
@@ -785,9 +907,15 @@ def administrar_prestamos(request):
         "today_plus3": today_plus3,
         "dias_restantes_dict": dias_restantes_dict,
         "dias_restantes_dict_gestionar": dias_restantes_dict_gestionar,
+        "solo_lectura": solo_lectura,
+        "today": today,
+        "today_plus": today + timedelta(days=3),
     })
 
-def exportar_prestamos_excel(prestamos_lista):
+
+@permiso_requerido(["Todo el sistema", "Solo préstamos"], permisos_solo_lectura=["Solo lectura"])
+def exportar_prestamos_excel(prestamos_lista, solo_lectura=False):
+    prestamos_lista = prestamos.objects.all()
     wb = Workbook()
     ws = wb.active
     ws.title = "Reporte de Préstamos"
@@ -867,7 +995,8 @@ def exportar_prestamos_excel(prestamos_lista):
     wb.save(response)
     return response
 
-def obtener_detalles_prestamo(request, prestamo_id):
+@permiso_requerido(["Todo el sistema", "Solo préstamos"], permisos_solo_lectura=["Solo lectura"])
+def obtener_detalles_prestamo(request, prestamo_id, solo_lectura=False):
     prestamo = get_object_or_404(prestamos, id=prestamo_id)
     detalles = detallePrestamo.objects.filter(prestamo=prestamo).select_related('codigo')
     
@@ -906,7 +1035,9 @@ def obtener_detalles_prestamo(request, prestamo_id):
         'detalles': detalles_data
     })
 
-def dashboard_prestamos(request):
+@permiso_requerido(["Todo el sistema", "Solo préstamos"],permisos_solo_lectura=["Solo lectura"])
+
+def dashboard_prestamos(request, solo_lectura=False):
     hoy = timezone.now().date()
     
     total_prestamos = prestamos.objects.count()
@@ -935,6 +1066,65 @@ def dashboard_prestamos(request):
         'prestamos_recientes': prestamos_recientes,
         'areas_mas_activas': areas_mas_activas
     })
+
+@permiso_requerido(["Todo el sistema", "Solo equipos, insumos y stock"])
+def administrar_soporte(request):
+    mensaje = ""
+
+    soporte_lista = soporte.objects.all()
+    usuarios_lista = usuarios.objects.all()
+    equipos_lista = equipos.objects.all()
+
+    if request.method == "POST":
+        if "crear" in request.POST:
+            descripcion = request.POST.get("descripcion")
+            fechaInicio = request.POST.get("fechaInicio")
+            fechaFin = request.POST.get("fechaFin")
+            responsable_id = request.POST.get("responsable")
+            equipo_id= request.POST.get("equipo")
+
+            responsable = get_object_or_404(usuarios, pk=responsable_id)
+            equipo= get_object_or_404(equipos, pk=equipo_id)
+
+            nuevoS= soporte(
+                descripcion=descripcion,
+                fechaInicio=fechaInicio,
+                fechaFin=fechaFin,
+                responsable=responsable,
+                equipo=equipo
+            )
+            nuevoS.save()
+            mensaje = "Soporte creado exitosamente."
+
+        elif "buscarRes" in request.POST:
+            responsable = request.POST.get("buscarRes")
+            resultado = soporte.objects.filter(responsable__icontains=responsable)
+            usuarios_lista = usuarios.objects.all()
+            return render(request, "roles.html", {
+                "soporte": resultado,
+                "usuarios": usuarios_lista,
+                "mensaje": f"Resultados para '{responsable}': {resultado.count()} registros encontrados."
+            })
+        
+        elif "buscarEquipo" in request.POST:
+            equipo = request.POST.get("buscarEquipo")
+            resultado = soporte.objects.filter(equipo__icontains=equipo)
+            equipos_lista = equipos.objects.all()
+            return render(request, "roles.html", {
+                "soporte": resultado,
+                "equipo": equipos_lista,
+                "mensaje": f"Resultados para '{equipo}': {resultado.count()} registros encontrados."
+            })
+
+    soporte_lista = soporte.objects.all()
+    usuarios_lista = usuarios.objects.all()
+
+    return render(request, "soporte.html", {
+        "soporte": soporte_lista,
+        "usuarios": usuarios_lista,
+        "equipos": equipos_lista,
+        "mensaje": mensaje
+    }) 
 
 def cerrar_sesion(request):
     request.session.flush()

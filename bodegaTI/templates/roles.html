@@ -6,6 +6,7 @@
     <title>Administrar Roles</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="{% static 'css/roles.css' %}">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 </head>
 <body class="container mt-4">
     <a href="{% url 'inicio' %}" class="btn btn-secondary volver-atras">← Volver al Inicio</a>
@@ -14,12 +15,20 @@
     {% if mensaje %}
         <div class="alert alert-info">{{ mensaje }}</div>
     {% endif %}
-
+    
     <form method="POST" id="crear-rol-form">
         {% csrf_token %}
         <h4>Ingresar Rol</h4>
         <input type="text" name="nombre" id="nombre-rol" placeholder="Nombre del Rol" required maxlength="20">
-        <input type="text" name="permisos" id="permisos-rol" placeholder="Permiso" required maxlength="30">
+        <select name="permisos" id="permisos-rol" class="form-control form-control-sm" required>
+            <option value="" disabled selected>Seleccione un permiso</option>
+            <option value="Todo el sistema">Todo el sistema</option>
+            <option value="Solo lectura">Solo lectura</option>
+            <option value="Solo equipos, insumos y stock">Solo equipos, insumos y stock</option>
+            <option value="Solo préstamos">Solo préstamos</option>
+        </select>
+
+        <br>
         <button type="submit" name="crear" class="btn btn-primary btn-sm">Crear</button>
     </form>
 
@@ -49,7 +58,15 @@
                 <form method="POST" class="actualizar-rol-form">
                     {% csrf_token %}
                     <td><input type="text" name="nombre" value="{{ r.nombre }}" required maxlength="20"></td>
-                    <td><input type="text" name="permisos" value="{{ r.permisos }}" required maxlength="30"></td>
+                    <td>
+                        <select name="permisos" class="form-control form-control-sm" required>
+                            <option value="Todo el sistema" {% if r.permisos == "Todo el sistema" %}selected{% endif %}>Todo el sistema</option>
+                            <option value="Solo lectura" {% if r.permisos == "Solo lectura" %}selected{% endif %}>Solo lectura</option>
+                            <option value="Solo equipos, insumos y stock" {% if r.permisos == "Solo equipos, insumos y stock" %}selected{% endif %}>Solo equipos, insumos y stock</option>
+                            <option value="Solo préstamos" {% if r.permisos == "Solo préstamos" %}selected{% endif %}>Solo préstamos</option>
+                        </select>
+                    </td>
+
                     <td>
                         <input type="hidden" name="id_rol" value="{{ r.id }}">
                         <button type="submit" name="actualizar" class="btn btn-warning btn-sm">Actualizar</button>
@@ -109,19 +126,28 @@
         const nombre = document.getElementById('nombre-rol').value.trim();
         const permisos = document.getElementById('permisos-rol').value.trim();
         if (!nombre) {
-            alert('El nombre del rol es obligatorio.');
+            e.preventDefault();
+            Swal.fire('Error', 'El nombre del rol es obligatorio.', 'error');
             return false;
         }
         if (!permisos) {
-            alert('El permiso es obligatorio.');
+            e.preventDefault();
+            Swal.fire('Error', 'El permiso es obligatorio.', 'error');
             return false;
         }
         if (nombre.length > 20) {
-            alert('El nombre del rol no puede tener más de 20 caracteres.');
+            e.preventDefault();
+            Swal.fire('Error', 'El nombre del rol no puede tener más de 20 caracteres.', 'error');
             return false;
         }
         if (permisos.length > 30) {
-            alert('El permiso no puede tener más de 30 caracteres.');
+            e.preventDefault();
+            Swal.fire('Error', 'El permiso no puede tener más de 30 caracteres.', 'error');
+            return false;
+        }
+        if (/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/.test(nombre)) {
+            e.preventDefault();
+            Swal.fire('Error', 'El nombre solo puede contener letras y espacios.', 'error');
             return false;
         }
         return true;
@@ -130,7 +156,8 @@
     document.getElementById('buscar-rol-form').onsubmit = function(e) {
         const buscar = document.getElementById('buscar-nombre').value.trim();
         if (buscar.length > 20) {
-            alert('El nombre a buscar no puede tener más de 20 caracteres.');
+            e.preventDefault();
+            Swal.fire('Error', 'El nombre a buscar no puede tener más de 20 caracteres.', 'error');
             return false;
         }
         return true;
@@ -139,21 +166,30 @@
     document.querySelectorAll('.actualizar-rol-form').forEach(function(form) {
         form.onsubmit = function(e) {
             const nombre = form.querySelector('input[name="nombre"]').value.trim();
-            const permisos = form.querySelector('input[name="permisos"]').value.trim();
+            const permisos = form.querySelector('select[name="permisos"]').value.trim();
             if (!nombre) {
-                alert('El nombre del rol es obligatorio.');
+                e.preventDefault();
+                Swal.fire('Error', 'El nombre del rol es obligatorio.', 'error');
                 return false;
             }
             if (!permisos) {
-                alert('El permiso es obligatorio.');
+                e.preventDefault();
+                Swal.fire('Error', 'El permiso es obligatorio.', 'error');
                 return false;
             }
             if (nombre.length > 20) {
-                alert('El nombre del rol no puede tener más de 20 caracteres.');
+                e.preventDefault();
+                Swal.fire('Error', 'El nombre del rol no puede tener más de 20 caracteres.', 'error');
                 return false;
             }
             if (permisos.length > 30) {
-                alert('El permiso no puede tener más de 30 caracteres.');
+                e.preventDefault();
+                Swal.fire('Error', 'El permiso no puede tener más de 30 caracteres.', 'error');
+                return false;
+            }
+            if (/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/.test(nombre)) {
+                e.preventDefault();
+                Swal.fire('Error', 'El nombre solo puede contener letras y espacios.', 'error');
                 return false;
             }
             return true;
@@ -164,7 +200,8 @@
         form.onsubmit = function(e) {
             const select = form.querySelector('select[name="id_rol"]');
             if (!select.value) {
-                alert('Debe seleccionar un rol.');
+                e.preventDefault();
+                Swal.fire('Error', 'Debe seleccionar un rol.', 'error');
                 return false;
             }
             return true;

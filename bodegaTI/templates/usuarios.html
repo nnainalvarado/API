@@ -110,6 +110,28 @@
         this.value = this.value.replace(/[^a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]/g, '');
     });
 
+    function validarCorreo(correo) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
+    }
+
+    function validarRutChileno(rutCompleto) {
+        rutCompleto = rutCompleto.replace(/\./g, '').replace(/-/g, '').toUpperCase();
+        if (!/^[0-9]+[-|‐]{1}[0-9K]{1}$/.test(rutCompleto))
+            return false;
+        var tmp = rutCompleto.split('-');
+        var digv = tmp[1];
+        var rut = tmp[0];
+        var suma = 0;
+        var mul = 2;
+        for (var i = rut.length - 1; i >= 0; i--) {
+            suma += parseInt(rut.charAt(i)) * mul;
+            mul = mul == 7 ? 2 : mul + 1;
+        }
+        var res = suma % 11;
+        var dv = res == 1 ? 'K' : res == 0 ? '0' : (11 - res).toString();
+        return dv == digv;
+    }
+
     document.getElementById('crear-usuario-form').onsubmit = function() {
         const rut = document.getElementById('rut_usuario').value.trim();
         const nombre = document.getElementById('nombre').value.trim();
@@ -124,6 +146,10 @@
         }
         if (rut.length > 12) {
             alert('El RUT no puede tener más de 12 caracteres.');
+            return false;
+        }
+        if (!validarRutChileno(rut)) {
+            alert('El RUT ingresado no es válido.');
             return false;
         }
         if (!nombre) {
@@ -148,6 +174,10 @@
         }
         if (correo.length > 50) {
             alert('El correo no puede tener más de 50 caracteres.');
+            return false;
+        }
+        if (!validarCorreo(correo)) {
+            alert('El correo no es válido.');
             return false;
         }
         if (!telefono) {

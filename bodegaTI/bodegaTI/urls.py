@@ -36,4 +36,9 @@ urlpatterns = [
     path('reporte/exportar/', v.exportarStock, name='exportar'),
     path('prestamos/', v.administrar_prestamos, name='prestamo'),
     path('cerrar_sesion/', v.cerrar_sesion, name='cerrar_sesion'),
-] + static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+    path('perfil/', v.perfil, name='perfil'),
+    path('soporte/', v.administrar_soporte, name='soporte'),
+] 
+if settings.DEBUG:
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+

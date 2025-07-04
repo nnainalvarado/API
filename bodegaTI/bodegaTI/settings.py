@@ -49,6 +49,7 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'app.middleware.LoginRequiredMiddleware'
 ]
 
 ROOT_URLCONF = 'bodegaTI.urls'
@@ -142,3 +143,9 @@ EMAIL_HOST_USER = 'soportebodegati@gmail.com'
 EMAIL_HOST_PASSWORD = 'igjf adku imwr lynu'
 MEDIA_URL= "/media/"
 MEDIA_ROOT= os.path.join(BASE_DIR, "media")
+PERMISOS = [
+    "Todo el sistema",
+    "Solo lectura",
+    "Solo equipos, insumos y stock",
+    "Solo préstamos"
+]

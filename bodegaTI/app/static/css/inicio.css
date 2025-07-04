@@ -37,15 +37,19 @@ a.text-decoration-none {
 }
 
 .btn-sm {
-    font-size: 0.8rem;
-    padding: 4px 12px;
+    font-size: 1rem;
+    padding: 12px 24px;
     background-color: #4dabf7;
     border: none;
     color: white;
+    border-radius: 8px;
+    font-weight: 500;
 }
 
 .btn-sm:hover {
     background-color: #339af0;
+    transform: translateY(-2px);
+    box-shadow: 0 4px 12px rgba(52, 144, 220, 0.3);
 }
 
 .shadow {

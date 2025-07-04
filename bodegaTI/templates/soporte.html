@@ -1,0 +1,203 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Administrar Soporte Técnico</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body class="container mt-4">
+
+    <a href="{% url 'inicio' %}" class="btn btn-secondary mb-4">← Volver al Inicio</a>
+    <h2 class="mb-4">Administrar Soporte Técnico</h2>
+
+    {% if mensaje %}
+        <div class="alert alert-info">{{ mensaje }}</div>
+    {% endif %}
+
+    <div class="border rounded p-3 mb-4">
+        <h4>Ingresar Soporte</h4>
+        <form method="POST">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="descripcion">Descripción</label>
+                <textarea name="descripcion" id="descripcion" class="form-control" rows="2" required maxlength="300"></textarea>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group col-md-6">
+                    <label>Fecha Inicio</label>
+                    <input type="date" name="fechaInicio" class="form-control" required>
+                </div>
+                <div class="form-group col-md-6">
+                    <label>Fecha Fin</label>
+                    <input type="date" name="fechaFin" class="form-control" required>
+                </div>
+            </div>
+
+            <div class="form-row">
+                <div class="form-group col-md-6">
+                    <label>Responsable</label>
+                    <select name="responsable" class="form-control" required>
+                        <option value="" disabled selected>Seleccione un Responsable</option>
+                        {% for usuario in usuarios %}
+                            <option value="{{ usuario.id }}">{{ usuario.nombre }} {{ usuario.apellido }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div class="form-group col-md-6">
+                    <label>Equipo</label>
+                    <select name="equipo" class="form-control" required>
+                        <option value="" disabled selected>Seleccione un Equipo</option>
+                        {% for eq in equipos %}
+                            <option value="{{ eq.id }}">{{ eq.categoria }} - {{ eq.modelo }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+            </div>
+
+            <button type="submit" name="crear" class="btn btn-primary btn-sm">Crear</button>
+        </form>
+    </div>
+
+    <div class="border rounded p-3 mb-4">
+        <h4>Buscar por Responsable</h4>
+        <form method="POST" class="form-inline">
+            {% csrf_token %}
+            <select name="buscarRes" class="form-control mr-2" required>
+                <option value="" disabled selected>Seleccione un Responsable</option>
+                {% for usuario in usuarios %}
+                    <option value="{{ usuario.id }}">{{ usuario.nombre }} {{ usuario.apellido }}</option>
+                {% endfor %}
+            </select>
+            <button type="submit" name="buscarRes" class="btn btn-info btn-sm">Buscar</button>
+        </form>
+    </div>
+
+    <div class="border rounded p-3 mb-4">
+        <h4>Buscar por Equipo</h4>
+        <form method="POST" class="form-inline">
+            {% csrf_token %}
+            <input type="text" name="buscarEquipo" class="form-control mr-2" placeholder="Ingrese nombre del equipo" required>
+            <button type="submit" name="buscarEquipo" class="btn btn-info btn-sm">Buscar</button>
+        </form>
+    </div>
+
+    <h4 class="mt-4">Lista de Soportes Técnicos</h4>
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped mt-3">
+            <thead class="thead-light">
+                <tr>
+                    <th>ID</th>
+                    <th>Descripción</th>
+                    <th>Fecha Inicio</th>
+                    <th>Fecha Fin</th>
+                    <th>Responsable</th>
+                    <th>Equipo</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for s in soporte %}
+                    <tr>
+                        <td>{{ s.id }}</td>
+                        <td>{{ s.descripcion }}</td>
+                        <td>{{ s.fechaInicio|date:"d M Y" }}</td>
+                        <td>{{ s.fechaFin|date:"d M Y" }}</td>
+                        <td>{{ s.responsable.nombre }} {{ s.responsable.apellido }}</td>
+                        <td>{{ s.equipo.categoria }} - {{ s.equipo.modelo }}</td>
+                    </tr>
+                {% empty %}
+                    <tr>
+                        <td colspan="6" class="text-center">No hay registros de soporte técnico.</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    const crearForm = document.querySelector('form button[name="crear"]')?.closest('form');
+    if (crearForm) {
+        crearForm.onsubmit = function (e) {
+            const descripcion = crearForm.querySelector('textarea[name="descripcion"]').value.trim();
+            const fechaInicio = crearForm.querySelector('input[name="fechaInicio"]').value;
+            const fechaFin = crearForm.querySelector('input[name="fechaFin"]').value;
+            const responsable = crearForm.querySelector('select[name="responsable"]').value;
+            const equipo = crearForm.querySelector('select[name="equipo"]').value;
+
+            if (!descripcion) {
+                e.preventDefault();
+                Swal.fire('Error', 'La descripción es obligatoria.', 'error');
+                return false;
+            }
+
+            if (descripcion.length > 300) {
+                e.preventDefault();
+                Swal.fire('Error', 'La descripción no puede tener más de 300 caracteres.', 'error');
+                return false;
+            }
+
+            if (!fechaInicio || !fechaFin) {
+                e.preventDefault();
+                Swal.fire('Error', 'Debe ingresar ambas fechas.', 'error');
+                return false;
+            }
+
+            const inicio = new Date(fechaInicio);
+            const fin = new Date(fechaFin);
+
+            if (fin < inicio) {
+                e.preventDefault();
+                Swal.fire('Error', 'La fecha de fin no puede ser anterior a la de inicio.', 'error');
+                return false;
+            }
+
+            if (!responsable) {
+                e.preventDefault();
+                Swal.fire('Error', 'Debe seleccionar un responsable.', 'error');
+                return false;
+            }
+
+            if (!equipo) {
+                e.preventDefault();
+                Swal.fire('Error', 'Debe seleccionar un equipo.', 'error');
+                return false;
+            }
+        };
+    }
+
+    const buscarResForm = document.querySelector('form button[name="buscarRes"]')?.closest('form');
+    if (buscarResForm) {
+        buscarResForm.onsubmit = function (e) {
+            const responsable = buscarResForm.querySelector('select[name="buscarRes"]').value;
+            if (!responsable) {
+                e.preventDefault();
+                Swal.fire('Error', 'Seleccione un responsable para buscar.', 'error');
+                return false;
+            }
+        };
+    }
+
+    const buscarEquipoForm = document.querySelector('form button[name="buscarEquipo"]')?.closest('form');
+    if (buscarEquipoForm) {
+        buscarEquipoForm.onsubmit = function (e) {
+            const nombreEquipo = buscarEquipoForm.querySelector('input[name="buscarEquipo"]').value.trim();
+            if (!nombreEquipo) {
+                e.preventDefault();
+                Swal.fire('Error', 'Ingrese el nombre del equipo a buscar.', 'error');
+                return false;
+            }
+            if (!/^[a-zA-Z0-9áéíóúüñÁÉÍÓÚÜÑ\s\-()]+$/.test(nombreEquipo)) {
+                e.preventDefault();
+                Swal.fire('Error', 'El nombre del equipo contiene caracteres no válidos.', 'error');
+                return false;
+            }
+        };
+    }
+});
+</script>
+
+</body>
+</html>

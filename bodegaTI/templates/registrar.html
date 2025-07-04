@@ -11,32 +11,33 @@
 <body>
     <div class="container">
         <div class="form-container login-container">
-            <form method="POST" action="{% url 'registrarse' %}">
+            <form method="POST" id="registroForm">
                 {% csrf_token %}
                 <h1>Registro</h1>
                 <div class="input-container">
-                    <input type="text" name="rut_usuario" id="rut_usuario" placeholder=" " required>
+                    <input type="text" name="rut_usuario" id="rut_usuario" value="{{ rut_usuario|default:'' }}" required maxlength="12">
                     <label for="rut_usuario">Rut</label>
                 </div>
                 <div class="input-container">    
-                    <input type="text" name="nombre" placeholder="" required>
+                    <input type="text" name="nombre" id="nombre" value="{{ nombre|default:'' }}" required>
                     <label for="nombre">Nombre</label>
                 </div>
                 <div class="input-container">   
-                     <input type="text" name="apellido" placeholder="" required>
+                     <input type="text" name="apellido" id="apellido" value="{{ apellido|default:'' }}" required>
                      <label for="apellido">Apellido</label>
                 </div>
                 <div class="input-container">    
-                    <input type="email" name="correo" placeholder="" required>
+                    <input type="email" name="correo" id="correo" value="{{ correo|default:'' }}" required>
                     <label for="correo">Correo Electronico</label>
                 </div>
                 <div class="input-container">   
-                    <input type="number" name="numero" placeholder="" required> 
+                    <input type="number" name="numero" id="telefono" value="{{ numero|default:'' }}" required> 
                     <label for="numero">Teléfono</label>
                 </div>
                 <div class="input-container">    
-                    <input type="password" name="contraseña" placeholder="" required>
+                    <input type="password" name="contraseña" id="contraseña" required placeholder="">
                     <label for="contraseña">Contraseña</label>
+                    <span id="passwordHelp" style="color:red;display:none;"></span>
                 </div>
                 
                 <div class="input-container">
@@ -54,6 +55,103 @@
         </div>
     </div>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <script>
+function soloTexto(valor) {
+    return /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ\s]+$/.test(valor);
+}
+function validarCorreo(correo) {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
+}
+function soloNumeros(valor) {
+    return /^\d+$/.test(valor);
+}
+function validarRutChileno(rutCompleto) {
+    rutCompleto = rutCompleto.replace(/\./g, '').replace(/-/g, '').toUpperCase();
+    if (rutCompleto.length < 2) return false;
+    var rut = rutCompleto.slice(0, -1);
+    var digv = rutCompleto.slice(-1);
+    var suma = 0;
+    var mul = 2;
+    for (var i = rut.length - 1; i >= 0; i--) {
+        suma += parseInt(rut.charAt(i)) * mul;
+        mul = mul == 7 ? 2 : mul + 1;
+    }
+    var res = suma % 11;
+    var dv = res == 1 ? 'K' : res == 0 ? '0' : (11 - res).toString();
+    return dv == digv;
+}
+
+document.addEventListener('DOMContentLoaded', function() {
+    const form = document.getElementById('registroForm');
+    if (form) {
+        form.addEventListener('submit', function(e) {
+            const rut = form.querySelector('#rut_usuario').value.trim();
+            const nombre = form.querySelector('#nombre').value.trim();
+            const apellido = form.querySelector('#apellido').value.trim();
+            const correo = form.querySelector('#correo').value.trim();
+            const telefono = form.querySelector('#telefono').value.trim();
+            const password = form.querySelector('#contraseña').value.trim();
+
+            if (!rut) {
+                e.preventDefault();
+                Swal.fire('Error', 'El RUT es obligatorio.', 'error');
+                return false;
+            }
+            if (!validarRutChileno(rut)) {
+                e.preventDefault();
+                Swal.fire('Error', 'El RUT ingresado no es válido.', 'error');
+                return false;
+            }
+            if (!nombre) {
+                e.preventDefault();
+                Swal.fire('Error', 'El nombre es obligatorio.', 'error');
+                return false;
+            }
+            if (!soloTexto(nombre)) {
+                e.preventDefault();
+                Swal.fire('Error', 'El nombre solo puede contener letras y espacios.', 'error');
+                return false;
+            }
+            if (!apellido) {
+                e.preventDefault();
+                Swal.fire('Error', 'El apellido es obligatorio.', 'error');
+                return false;
+            }
+            if (!soloTexto(apellido)) {
+                e.preventDefault();
+                Swal.fire('Error', 'El apellido solo puede contener letras y espacios.', 'error');
+                return false;
+            }
+            if (!correo) {
+                e.preventDefault();
+                Swal.fire('Error', 'El correo es obligatorio.', 'error');
+                return false;
+            }
+            if (!validarCorreo(correo)) {
+                e.preventDefault();
+                Swal.fire('Error', 'El correo no es válido.', 'error');
+                return false;
+            }
+            if (!telefono) {
+                e.preventDefault();
+                Swal.fire('Error', 'El teléfono es obligatorio.', 'error');
+                return false;
+            }
+            if (!soloNumeros(telefono)) {
+                e.preventDefault();
+                Swal.fire('Error', 'El teléfono solo puede contener números.', 'error');
+                return false;
+            }
+            const regex = /^(?=.*[A-Z])(?=.*\d).{8,}$/;
+            if (!regex.test(password)) {
+                e.preventDefault();
+                Swal.fire('Error', 'La contraseña debe tener al menos 8 caracteres, incluir un número y una letra mayúscula.', 'error');
+                return false;
+            }
+        });
+    }
+});
+</script>
     {% if success %}
     <script>
         Swal.fire({

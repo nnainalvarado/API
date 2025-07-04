@@ -1,27 +1,29 @@
 {% load static %}
-    <!DOCTYPE html>
-    <html lang="es">
-    <head>
-        <meta charset="UTF-8">
-        <title>Administrar Insumos</title>
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
-        <link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Administrar Insumos</title>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
+    <link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+<body class="container mt-4">
 
-    </head>
-    <body class="container mt-4">
-        <a href="{% url 'inicio' %}" class="btn btn-secondary volver-atras">← Volver al Inicio</a>
-        <h2>Administrar Insumos</h2>
+    <a href="{% url 'inicio' %}" class="btn btn-secondary volver-atras">← Volver al Inicio</a>
+    <h2>Administrar Insumos</h2>
 
-        {% if mensaje %}
-            <div class="alert alert-info">{{ mensaje }}</div>
-        {% endif %}
+    {% if mensaje %}
+        <div class="alert alert-info">{{ mensaje }}</div>
+    {% endif %}
 
-        <div class="form-container">
-            <form method="POST">
+    {% if not solo_lectura %}
+    <div class="form-container">
+        <form method="POST" class="crear-form">
             {% csrf_token %}
             <h4>Ingresar Insumo</h4>
-            <input type="text" name="nombre" placeholder="Nombre del Insumo" required>  
-            <input type="text" name="categoria" placeholder="Categoria" required>
+            <input type="text" name="nombre" placeholder="Nombre del Insumo" required maxlength="35">  
+            <input type="text" name="categoria" placeholder="Categoría" required maxlength="30">
             <input type="number" name="cantidad" placeholder="Cantidad en Stock" required min="1">
             <br>
             <select id="estado" name="estado" required>
@@ -32,43 +34,44 @@
             <br>
             <button type="submit" name="crear" class="btn btn-primary btn-sm">Crear</button>
         </form>
-        </div>
+    </div>
 
-        <hr>
+    <hr>
 
-        <div class="form-container">
-            <form method="POST">
-                {% csrf_token %}
-                <h4>Buscar Por Codigo de Barras</h4>
-                <input type="text" name="buscar_codigo" placeholder="Escriba o Escanee el Codigo de Barras" autofocus>
-                <button type="submit" name="buscar" class="btn btn-info btn-sm">Buscar</button>
-            </form>
-        </div>
+    <div class="form-container">
+        <form method="POST" class="buscar-form">
+            {% csrf_token %}
+            <h4>Buscar Por Código de Barras</h4>
+            <input type="text" name="buscar_codigo" placeholder="Escriba o Escanee el Código de Barras" autofocus>
+            <button type="submit" name="buscar" class="btn btn-info btn-sm">Buscar</button>
+        </form>
+    </div>
+    <hr>
+    {% endif %}
 
-        <hr>
-
-        <h4>Lista de Insumos</h4>
-        <table class="table table-bordered">
-            <thead>
-                <tr>
-                    <th>Codigo</th>
-                    <th>Nombre</th>
-                    <th>Categoria</th>
-                    <th>Cantidad</th>
-                    <th>Estado</th>
-                    <th>Imagen</th>
-                    <th>Acciones</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for insu in insumos %}
-                    <form method="POST">
-                        {% csrf_token %}
-                        <tr>
-                        <td><input type="text" name="codigo" value="{{ insu.codigo.codigo_barras_id }}" readonly></td>
-                        <td><input type="text" name="nombre" ></td>
-                        <td><input type="text" name="categoria" value="{{ insu.categoria }}"></td>
-                        <td><input type="number" name="cantidad" value="{{ insu.cantidad }}" min="0"></td>
+    <h4>Lista de Insumos</h4>
+    <table class="table table-bordered">
+        <thead>
+            <tr>
+                <th>Código</th>
+                <th>Nombre</th>
+                <th>Categoría</th>
+                <th>Cantidad</th>
+                <th>Estado</th>
+                <th>Imagen</th>
+                <th>Acciones</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for insu in insumos %}
+                {% if not solo_lectura %}
+                <form method="POST" class="actualizar-form">
+                    {% csrf_token %}
+                    <tr>
+                        <td><input type="text" name="codigo" value="{{ insu.codigo.codigo_barras_id }}" readonly class="form-control-plaintext"></td>
+                        <td><input type="text" name="nombre" value="{{ insu.nombre }}" class="form-control"></td>
+                        <td><input type="text" name="categoria" value="{{ insu.categoria }}" class="form-control"></td>
+                        <td><input type="number" name="cantidad" value="{{ insu.cantidad }}" min="0" class="form-control"></td>
                         <td>
                             <select name="estado" class="form-control">
                                 <option value="disponible" {% if insu.estado == "disponible" %}selected{% endif %}>Disponible</option>
@@ -77,31 +80,49 @@
                         </td>
                         <td>
                             {% if insu.codigo.imagen %}
-                            <img src="{{ insu.codigo.imagen.url }}" alt="Imagen del Equipo" class="img-thumbnail" style="max-width: 100px;">
+                                <img src="{{ insu.codigo.imagen.url }}" alt="Imagen del Equipo" class="img-thumbnail" style="max-width: 100px;">
                             {% else %}
-                            <span>No hay imagen</span>
+                                <span>No hay imagen</span>
                             {% endif %}
                         </td>
                         <td>
-                            <input type="hidden" name="id_insumo" value="{{ insu.id }}">
                             <button type="submit" name="actualizar" value="{{ insu.id }}" class="btn btn-warning btn-sm">Actualizar</button>
+                            <input type="hidden" name="id_insumo" value="{{ insu.id }}">
                             {% if insu.estado == 'disponible' %}
-                            <button type="submit" name="cambiarEstado" class="btn btn-danger btn-sm">Deshabilitar</button>
+                                <button type="submit" name="cambiarEstado" class="btn btn-danger btn-sm">Deshabilitar</button>
                             {% else %}
-                            <button type="submit" name="cambiarEstado" class="btn btn-success btn-sm">Habilitar</button>
+                                <button type="submit" name="cambiarEstado" class="btn btn-success btn-sm">Habilitar</button>
                             {% endif %}
                             <button type="button" class="btn btn-info btn-sm mt-1" data-toggle="modal" data-target="#modalStock{{ insu.id }}">Actualizar Stock</button>
                         </td>
-                        </tr>
-                    </form>
-                {% endfor %}
-            </tbody>        
-        </table>
+                    </tr>
+                </form>
+                {% else %}
+                <tr>
+                    <td>{{ insu.codigo.codigo_barras_id }}</td>
+                    <td>{{ insu.nombre }}</td>
+                    <td>{{ insu.categoria }}</td>
+                    <td>{{ insu.cantidad }}</td>
+                    <td>{{ insu.estado }}</td>
+                    <td>
+                        {% if insu.codigo.imagen %}
+                            <img src="{{ insu.codigo.imagen.url }}" alt="Imagen del Equipo" class="img-thumbnail" style="max-width: 100px;">
+                        {% else %}
+                            <span>No hay imagen</span>
+                        {% endif %}
+                    </td>
+                    <td><span class="text-muted">Solo lectura</span></td>
+                </tr>
+                {% endif %}
+            {% endfor %}
+        </tbody>
+    </table>
 
+    {% if not solo_lectura %}
         {% for insu in insumos %}
         <div class="modal fade" id="modalStock{{ insu.id }}" tabindex="-1" role="dialog" aria-labelledby="modalLabel{{ insu.id }}" aria-hidden="true">
             <div class="modal-dialog" role="document">
-                <form method="POST">
+                <form method="POST" class="stock-form">
                     {% csrf_token %}
                     <div class="modal-content">
                         <div class="modal-header">
@@ -124,9 +145,95 @@
             </div>
         </div>
         {% endfor %}
-        
-        <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
-        <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+    {% endif %}
 
-    </body>
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+document.addEventListener('DOMContentLoaded', function () {
+    const crearForm = document.querySelector('.crear-form');
+    if (crearForm) {
+        crearForm.onsubmit = function (e) {
+            const nombre = this.nombre.value.trim();
+            const categoria = this.categoria.value.trim();
+            const cantidad = this.cantidad.value.trim();
+            const estado = this.estado.value;
+
+            const regex = /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9\s]+$/;
+
+            if (!nombre || nombre.length > 35 || !regex.test(nombre)) {
+                e.preventDefault();
+                Swal.fire('Error', 'Nombre inválido. Máx 35 caracteres, sin símbolos especiales.', 'error');
+                return;
+            }
+            if (!categoria || categoria.length > 30 || !regex.test(categoria)) {
+                e.preventDefault();
+                Swal.fire('Error', 'Categoría inválida. Máx 30 caracteres, sin símbolos especiales.', 'error');
+                return;
+            }
+            if (!cantidad || isNaN(cantidad) || parseInt(cantidad) < 1) {
+                e.preventDefault();
+                Swal.fire('Error', 'Cantidad debe ser mayor a 0.', 'error');
+                return;
+            }
+            if (!estado) {
+                e.preventDefault();
+                Swal.fire('Error', 'Debe seleccionar un estado.', 'error');
+                return;
+            }
+        };
+    }
+
+    // Validación buscar
+    const buscarForm = document.querySelector('.buscar-form');
+    if (buscarForm) {
+        buscarForm.onsubmit = function (e) {
+            const codigo = this.buscar_codigo.value.trim();
+            if (!codigo || !/^\d+$/.test(codigo)) {
+                e.preventDefault();
+                Swal.fire('Error', 'Ingrese un código de barras numérico.', 'error');
+                return;
+            }
+        };
+    }
+
+    document.querySelectorAll('.actualizar-form').forEach(function (form) {
+        form.onsubmit = function (e) {
+            const nombre = form.nombre.value.trim();
+            const categoria = form.categoria.value.trim();
+            const cantidad = form.cantidad.value.trim();
+
+            const regex = /^[a-zA-ZáéíóúÁÉÍÓÚüÜñÑ0-9\s]+$/;
+
+            if (!nombre || nombre.length > 35 || !regex.test(nombre)) {
+                e.preventDefault();
+                Swal.fire('Error', 'Nombre inválido. Máx 35 caracteres, sin símbolos especiales.', 'error');
+                return;
+            }
+            if (!categoria || categoria.length > 30 || !regex.test(categoria)) {
+                e.preventDefault();
+                Swal.fire('Error', 'Categoría inválida. Máx 30 caracteres, sin símbolos especiales.', 'error');
+                return;
+            }
+            if (!cantidad || isNaN(cantidad) || parseInt(cantidad) < 0) {
+                e.preventDefault();
+                Swal.fire('Error', 'Cantidad debe ser un número válido (≥ 0).', 'error');
+                return;
+            }
+        };
+    });
+
+    document.querySelectorAll('.stock-form').forEach(function (form) {
+        form.onsubmit = function (e) {
+            const cantidad = form.nInsumo.value.trim();
+            if (!cantidad || isNaN(cantidad) || parseInt(cantidad) < 0) {
+                e.preventDefault();
+                Swal.fire('Error', 'Cantidad inválida. Debe ser mayor o igual a 0.', 'error');
+                return;
+            }
+        };
+    });
+});
+</script>
+</body>
 </html>

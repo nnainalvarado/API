@@ -35,24 +35,20 @@ class codigoBarras(models.Model):
     codigo_barras_id = models.AutoField(primary_key=True)
     imagen=models.ImageField(upload_to="barcodes/", blank=True)
 
-    def save(self, *args, **kwargs):
-        crear=self._state.adding
-        super().save(*args, **kwargs)
+    def generar_codigo(self, subcarpeta=None):
+        codigo=str(self.codigo_barras_id).zfill(8)
+        destino=os.path.join(settings.MEDIA_ROOT, "barcodes", subcarpeta)
+        os.makedirs(destino, exist_ok=True)
+        archivo=f"codigo_{codigo}.png"
+        rutaFinal=os.path.join(destino, archivo)
+        sinExtension=os.path.splitext(rutaFinal)[0]
 
-        if crear and not self.imagen:
-            codigo=str(self.codigo_barras_id).zfill(8)
-            destino=os.path.join(settings.MEDIA_ROOT, "barcodes")
-            os.makedirs(destino, exist_ok=True)
-            archivo=f"codigo_{codigo}.png"
-            rutaFinal=os.path.join(destino, archivo)
-            sinExtension=os.path.splitext(rutaFinal)[0]
+        barcode_class=barcode.get_barcode_class("code128")
+        codigoBarra=barcode_class(codigo, writer=ImageWriter())
+        codigoBarra.save(sinExtension)
 
-            barcode_class=barcode.get_barcode_class("code128")
-            codigoBarra=barcode_class(codigo, writer=ImageWriter())
-            codigoBarra.save(sinExtension)
-
-            self.imagen=f"barcodes/{archivo}"
-            super().save(update_fields=["imagen"])
+        self.imagen=f"barcodes/{subcarpeta}/{archivo}" if subcarpeta else f"barcodes/{archivo}"
+        self.save(update_fields=["imagen"])
 
     class Meta: 
         db_table= "codigoBarras"
@@ -60,7 +56,7 @@ class codigoBarras(models.Model):
 class equipos(models.Model):
     categoria = models.CharField(max_length=30)
     modelo = models.CharField(max_length=30)
-    numeroSerie = models.IntegerField()
+    numeroSerie = models.CharField(max_length=20)
     caracteristicas = models.TextField()
     estado = models.CharField(max_length=15)
     cantidad = models.IntegerField()
@@ -69,6 +65,8 @@ class equipos(models.Model):
     def save(self, *args, **kwargs):
         if not self.codigo:
             nuevoCodigo=codigoBarras.objects.create()
+            super().save(*args, **kwargs)
+            nuevoCodigo.generar_codigo("equipos")
             self.codigo=nuevoCodigo
         super().save(*args, **kwargs)
 
@@ -85,6 +83,8 @@ class insumos(models.Model):
     def save(self, *args, **kwargs):
         if not self.codigo:
             nuevoCodigo=codigoBarras.objects.create()
+            super().save(*args, **kwargs)
+            nuevoCodigo.generar_codigo("insumos")
             self.codigo=nuevoCodigo
         super().save(*args, **kwargs)
 
@@ -92,7 +92,6 @@ class insumos(models.Model):
         db_table="insumos"
 
 class soporte(models.Model):
-    tipo = models.CharField(max_length=30)
     descripcion = models.TextField()
     fechaInicio = models.DateField()    
     fechaFin = models.DateField()
