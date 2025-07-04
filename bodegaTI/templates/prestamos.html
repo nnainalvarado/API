@@ -368,9 +368,9 @@
                                             </td>
                                             <td>
                                                 <div class="btn-group" role="group">
-                                                    <button type="button" class="btn btn-info btn-sm" onclick="verDetalles({{ p.id }})" title="Ver detalles">
+                                                    <!-- <button type="button" class="btn btn-info btn-sm" onclick="verDetalles({{ p.id }})" title="Ver detalles">
                                                         <i class="fas fa-eye"></i>
-                                                    </button>
+                                                    </button> -->
                                                     {% if p.estado != 'devuelto' %}
                                                         <button type="button" class="btn btn-warning btn-sm" onclick="editarPrestamo({{ p.id }})" title="Editar">
                                                             <i class="fas fa-edit"></i>
@@ -509,9 +509,9 @@
                                             </td>
                                             <td>
                                                 <div class="btn-group" role="group">
-                                                    <button type="button" class="btn btn-info btn-sm" onclick="verDetalles({{ p.id }})" title="Ver detalles">
+                                                    <!-- <button type="button" class="btn btn-info btn-sm" onclick="verDetalles({{ p.id }})" title="Ver detalles">
                                                         <i class="fas fa-eye"></i>
-                                                    </button>
+                                                    </button> -->
                                                     {% if p.estado != 'devuelto' %}
                                                         <button type="button" class="btn btn-warning btn-sm" onclick="editarPrestamo({{ p.id }})" title="Editar">
                                                             <i class="fas fa-edit"></i>
@@ -737,9 +737,9 @@
                                             </td>
                                             <td>
                                                 <div class="btn-group" role="group">
-                                                    <button type="button" class="btn btn-info btn-sm" onclick="verDetalles({{ p.id }})" title="Ver detalles">
+                                                    <!-- <button type="button" class="btn btn-info btn-sm" onclick="verDetalles({{ p.id }})" title="Ver detalles">
                                                         <i class="fas fa-eye"></i>
-                                                    </button>
+                                                    </button> -->
                                                     {% if p.estado != 'devuelto' %}
                                                         <button type="button" class="btn btn-warning btn-sm" onclick="editarPrestamo({{ p.id }})" title="Editar">
                                                             <i class="fas fa-edit"></i>
@@ -874,26 +874,26 @@
         </div>
     </div>
 
-    <div class="modal fade" id="modalDetalles" tabindex="-1" role="dialog">
+    <!-- <div class="modal fade" id="modalDetalles" tabindex="-1" role="dialog">
         <div class="modal-dialog modal-lg" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title"><i class="fas fa-info-circle"></i> Detalles del Préstamo</h5>
-                    <button type="button" class="close" data-dismiss="modal">
-                        <span>&times;</span>
+                    <h5 class="modal-title" style="color: black;"><i class="fas fa-info-circle"></i> Detalles del Préstamo</h5>
+                    <button type="button" class="close" data-dismiss="modal" style="color: black;">
+                        <span style="color: black;">&times;</span>
                     </button>
                 </div>
                 <div class="modal-body" id="detallesContent">
                 </div>
             </div>
         </div>
-    </div>
+    </div> -->
 
     <div class="modal fade" id="modalEditar" tabindex="-1" role="dialog">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
                 <div class="modal-header">
-                    <h5 class="modal-title"><i class="fas fa-edit"></i> Editar Préstamo</h5>
+                    <h5 class="modal-title" style="color: black;"><i class="fas fa-edit"></i> Editar Préstamo</h5>
                     <button type="button" class="close" data-dismiss="modal">
                         <span>&times;</span>
                     </button>
@@ -901,7 +901,7 @@
                 <div class="modal-body">
                     <form method="POST" id="editarForm">
                         {% csrf_token %}
-                        <div class="form-group">
+                        <div class="form-group" style="color: black;">
                             <label>Nueva Fecha de Devolución</label>
                             <input type="date" name="fecha_devolucion" class="form-control" required>
                         </div>
@@ -1028,12 +1028,12 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // Función para abrir modal detalles y cargar datos (placeholder)
-function verDetalles(id) {
-  $('#modalDetalles').modal('show');
-  const detallesDiv = document.getElementById('detallesContent');
-  detallesDiv.innerHTML = '<p>Cargando detalles del préstamo #' + id + '...</p>';
-  // Aquí iría fetch/ajax para datos reales
-}
+// function verDetalles(id) {
+//   $('#modalDetalles').modal('show');
+//   const detallesDiv = document.getElementById('detallesContent');
+//   detallesDiv.innerHTML = '<p>Cargando detalles del préstamo #' + id + '...</p>';
+//   // Aquí iría fetch/ajax para datos reales
+// }
 
 // Función para abrir modal edición y preparar formulario
 function editarPrestamo(id) {

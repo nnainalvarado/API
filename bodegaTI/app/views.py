@@ -1068,7 +1068,7 @@ def dashboard_prestamos(request, solo_lectura=False):
     })
 
 @permiso_requerido(["Todo el sistema", "Solo equipos, insumos y stock"])
-def administrar_soporte(request):
+def administrar_soporte(request, solo_lectura=False):
     mensaje = ""
 
     soporte_lista = soporte.objects.all()
