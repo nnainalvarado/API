@@ -1,6 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from app.models import usuarios, insumos, equipos, codigoBarras, prestamos, rol, soporte, detallePrestamo
-from datetime import date
+from datetime import date, datetime, timedelta
 import re
 from django.core.mail import send_mail
 from django.conf import settings
@@ -17,6 +17,8 @@ from django.db import transaction
 from openpyxl import Workbook
 from openpyxl.utils import get_column_letter
 from openpyxl.styles import Border, Side, Font, Alignment, PatternFill
+from django.db.models import Q, Count, Sum
+from django.core.paginator import Paginator
 
 def inicio(request):
    
@@ -48,7 +50,7 @@ def administrarRol(request):
             resultado = rol.objects.filter(nombre__icontains=nombre)
             usuarios_lista = usuarios.objects.all()
             return render(request, "roles.html", {
-                "roles": resultado,  # antes decía "rol": resultado
+                "roles": resultado,
                 "usuarios": usuarios_lista,
                 "mensaje": f"Resultados para '{nombre}'"
             })
@@ -86,9 +88,6 @@ def administrarRol(request):
         "usuarios": usuarios_lista,
         "mensaje": mensaje
     })
-
-
-
 
 def administrar_usuarios(request):
     mensaje = ""
@@ -202,8 +201,6 @@ def registrarse(request):
         return render(request, 'registrar.html', {'success': True, 'roles': roles})
 
     return render(request, 'registrar.html', {'is_register': True, 'roles': roles})
-
-
 
 def generar_contraseña_aleatoria(longitud=8):
     caracteres = string.ascii_letters + string.digits
@@ -496,6 +493,9 @@ def administrar_prestamos(request):
     equipos_lista = equipos.objects.select_related('codigo').all()
     insumos_lista = insumos.objects.select_related('codigo').all()
 
+    filtros_aplicados = {}
+    mostrar_estadisticas = False
+
     if request.method == "POST":
         if "crear" in request.POST:
             usuario_id = request.POST.get("id_usuario")
@@ -535,13 +535,16 @@ def administrar_prestamos(request):
                                 if equipo.cantidad < cantidad:
                                     raise ValueError(f"No hay suficiente stock de '{equipo.modelo}'. Disponible: {equipo.cantidad}")
                                 equipo.cantidad -= cantidad
-                                equipo.estado = "noDisponible"
+                                if equipo.cantidad == 0:
+                                    equipo.estado = "noDisponible"
                                 equipo.save()
                             elif tipo == "insumo":
                                 insumo = get_object_or_404(insumos, codigo_id=codigo_id)
                                 if insumo.cantidad < cantidad:
                                     raise ValueError(f"No hay suficiente stock de '{insumo.nombre}'. Disponible: {insumo.cantidad}")
                                 insumo.cantidad -= cantidad
+                                if insumo.cantidad == 0:
+                                    insumo.estado = "noDisponible"
                                 insumo.save()
                         mensaje = "✅ Préstamo registrado exitosamente."
                 except Exception as e:
@@ -554,9 +557,9 @@ def administrar_prestamos(request):
                 prestamo = get_object_or_404(prestamos, id=id_prestamo)
                 prestamo.fechaDevolucion = fecha_devolucion
                 prestamo.save()
-                mensaje = "Fecha de devolución actualizada."
+                mensaje = "✅ Fecha de devolución actualizada."
             except Exception as e:
-                mensaje = f"Error al actualizar: {str(e)}"
+                mensaje = f"❌ Error al actualizar: {str(e)}"
 
         elif "finalizar" in request.POST:
             id_prestamo = request.POST.get("id_prestamo")
@@ -573,25 +576,364 @@ def administrar_prestamos(request):
                         elif detalle.tipo == "insumo":
                             insumo = get_object_or_404(insumos, codigo_id=detalle.codigo_id)
                             insumo.cantidad += detalle.cantidad
+                            if insumo.cantidad > 0:
+                                insumo.estado = "disponible"
                             insumo.save()
                     prestamo.estado = "devuelto"
+                    prestamo.fechaDevolucion = timezone.now().date()
                     prestamo.save()
-                    mensaje = "Préstamo finalizado y stock actualizado."
+                    mensaje = "✅ Préstamo finalizado y stock actualizado."
             except Exception as e:
-                mensaje = f"Error al finalizar: {str(e)}"
+                mensaje = f"❌ Error al finalizar: {str(e)}"
 
-        elif "buscar" in request.POST:
+        elif "buscar_usuario" in request.POST:
             buscar_usuario = request.POST.get("buscar_usuario")
-            prestamos_lista = prestamos.objects.filter(usuario_id=buscar_usuario)
-            mensaje = f"Resultados para usuario ID {buscar_usuario}"
+            prestamos_lista = prestamos.objects.filter(usuario_id=buscar_usuario).select_related("usuario")
+            filtros_aplicados['usuario'] = buscar_usuario
+            mensaje = f"📋 Resultados para usuario ID: {buscar_usuario}"
+
+        elif "buscar_rut" in request.POST:
+            buscar_rut = request.POST.get("buscar_rut")
+            prestamos_lista = prestamos.objects.filter(usuario__rut_usuario__icontains=buscar_rut).select_related("usuario")
+            filtros_aplicados['rut'] = buscar_rut
+            mensaje = f"📋 Resultados para RUT: {buscar_rut}"
+
+        elif "buscar_nombre" in request.POST:
+            buscar_nombre = request.POST.get("buscar_nombre")
+            prestamos_lista = prestamos.objects.filter(
+                Q(usuario__nombre__icontains=buscar_nombre) | 
+                Q(usuario__apellido__icontains=buscar_nombre)
+            ).select_related("usuario")
+            filtros_aplicados['nombre'] = buscar_nombre
+            mensaje = f"📋 Resultados para nombre: {buscar_nombre}"
+
+        elif "buscar_area" in request.POST:
+            buscar_area = request.POST.get("buscar_area")
+            prestamos_lista = prestamos.objects.filter(areaDestino__icontains=buscar_area).select_related("usuario")
+            filtros_aplicados['area'] = buscar_area
+            mensaje = f"📋 Resultados para área: {buscar_area}"
+
+        elif "filtrar_estado" in request.POST:
+            estado_filtro = request.POST.get("estado_filtro")
+            prestamos_lista = prestamos.objects.filter(estado=estado_filtro).select_related("usuario")
+            filtros_aplicados['estado'] = estado_filtro
+            mensaje = f"📋 Préstamos con estado: {estado_filtro}"
+
+        elif "filtrar_fecha" in request.POST:
+            fecha_inicio = request.POST.get("fecha_inicio")
+            fecha_fin = request.POST.get("fecha_fin")
+            if fecha_inicio and fecha_fin:
+                prestamos_lista = prestamos.objects.filter(
+                    fechaEntrega__range=[fecha_inicio, fecha_fin]
+                ).select_related("usuario")
+                filtros_aplicados['fecha_inicio'] = fecha_inicio
+                filtros_aplicados['fecha_fin'] = fecha_fin
+                mensaje = f"📋 Préstamos entre {fecha_inicio} y {fecha_fin}"
+            else:
+                mensaje = "❌ Debe especificar ambas fechas"
+
+        elif "prestamos_vencidos" in request.POST:
+            hoy = timezone.now().date()
+            prestamos_lista = prestamos.objects.filter(
+                fechaDevolucion__lt=hoy,
+                estado__in=['pendiente', 'entregado']
+            ).select_related("usuario")
+            filtros_aplicados['vencidos'] = True
+            mensaje = f"🚨 Préstamos vencidos: {prestamos_lista.count()}"
+
+        elif "prestamos_proximos" in request.POST:
+            hoy = timezone.now().date()
+            proximo_vencimiento = hoy + timedelta(days=3)
+            prestamos_lista = prestamos.objects.filter(
+                fechaDevolucion__range=[hoy, proximo_vencimiento],
+                estado__in=['pendiente', 'entregado']
+            ).select_related("usuario")
+            filtros_aplicados['proximos'] = True
+            mensaje = f"⏰ Préstamos próximos a vencer: {prestamos_lista.count()}"
+
+        elif "buscar_motivo" in request.POST:
+            buscar_motivo = request.POST.get("buscar_motivo")
+            prestamos_lista = prestamos.objects.filter(motivo__icontains=buscar_motivo).select_related("usuario")
+            filtros_aplicados['motivo'] = buscar_motivo
+            mensaje = f"📋 Resultados para motivo: {buscar_motivo}"
+
+        elif "busqueda_avanzada" in request.POST:
+            query = Q()
+            
+            usuario_av = request.POST.get("usuario_avanzado")
+            if usuario_av:
+                query &= Q(usuario_id=usuario_av)
+                filtros_aplicados['usuario_av'] = usuario_av
+            
+            estado_av = request.POST.get("estado_avanzado")
+            if estado_av:
+                query &= Q(estado=estado_av)
+                filtros_aplicados['estado_av'] = estado_av
+            
+            area_av = request.POST.get("area_avanzada")
+            if area_av:
+                query &= Q(areaDestino__icontains=area_av)
+                filtros_aplicados['area_av'] = area_av
+            
+            fecha_inicio_av = request.POST.get("fecha_inicio_avanzada")
+            fecha_fin_av = request.POST.get("fecha_fin_avanzada")
+            if fecha_inicio_av and fecha_fin_av:
+                query &= Q(fechaEntrega__range=[fecha_inicio_av, fecha_fin_av])
+                filtros_aplicados['fecha_inicio_av'] = fecha_inicio_av
+                filtros_aplicados['fecha_fin_av'] = fecha_fin_av
+            
+            prestamos_lista = prestamos.objects.filter(query).select_related("usuario")
+            mensaje = f"🔍 Búsqueda avanzada: {prestamos_lista.count()} resultados"
+
+        elif "mostrar_estadisticas" in request.POST:
+            mostrar_estadisticas = True
+            mensaje = "📊 Estadísticas generales mostradas"
+
+        elif "exportar_filtrado" in request.POST:
+            return exportar_prestamos_excel(prestamos_lista)
+
+        elif "limpiar_filtros" in request.POST:
+            prestamos_lista = prestamos.objects.select_related("usuario").all()
+            filtros_aplicados = {}
+            mensaje = "🧹 Filtros limpiados"
+
+        elif "marcar_urgente" in request.POST:
+            id_prestamo = request.POST.get("id_prestamo")
+            prestamo = get_object_or_404(prestamos, id=id_prestamo)
+            prestamo.urgente = not getattr(prestamo, 'urgente', False)
+            prestamo.save()
+            mensaje = f"{'🚨' if prestamo.urgente else '✅'} Préstamo {'marcado como urgente' if prestamo.urgente else 'desmarcado como urgente'}"
+
+        elif "extender_plazo" in request.POST:
+            id_prestamo = request.POST.get("id_prestamo")
+            dias_extension = int(request.POST.get("dias_extension", 0))
+            prestamo = get_object_or_404(prestamos, id=id_prestamo)
+            prestamo.fechaDevolucion = prestamo.fechaDevolucion + timedelta(days=dias_extension)
+            prestamo.save()
+            mensaje = f"⏰ Plazo extendido {dias_extension} días"
+
+    prestamos_lista = prestamos_lista.order_by('-id')
+
+    paginator = Paginator(prestamos_lista, 10)
+    page_number = request.GET.get('page')
+    page_obj = paginator.get_page(page_number)
+
+    prestamos_gestionar_qs = prestamos.objects.select_related("usuario").order_by('-id')
+    paginator_gestionar = Paginator(prestamos_gestionar_qs, 10)
+    page_number_gestionar = request.GET.get('page_gestionar')
+    page_obj_gestionar = paginator_gestionar.get_page(page_number_gestionar)
+
+    today = timezone.now().date()
+    today_plus3 = today + timedelta(days=3)
+    dias_restantes_dict = {}
+    for p in page_obj:
+        if p.fechaDevolucion:
+            dias_restantes_dict[p.id] = (p.fechaDevolucion - today).days
+        else:
+            dias_restantes_dict[p.id] = ''
+
+    dias_restantes_dict_gestionar = {}
+    for p in page_obj_gestionar:
+        if p.fechaDevolucion:
+            dias_restantes_dict_gestionar[p.id] = (p.fechaDevolucion - today).days
+        else:
+            dias_restantes_dict_gestionar[p.id] = ''
+
+    estadisticas = {}
+    if mostrar_estadisticas:
+        total_prestamos = prestamos.objects.count()
+        pendientes = prestamos.objects.filter(estado='pendiente').count()
+        entregados = prestamos.objects.filter(estado='entregado').count()
+        devueltos = prestamos.objects.filter(estado='devuelto').count()
+        
+        hoy = timezone.now().date()
+        vencidos = prestamos.objects.filter(
+            fechaDevolucion__lt=hoy,
+            estado__in=['pendiente', 'entregado']
+        ).count()
+        
+        areas_activas = prestamos.objects.values('areaDestino').annotate(
+            total=Count('id')
+        ).order_by('-total')[:5]
+        
+        usuarios_activos = prestamos.objects.values('usuario__nombre', 'usuario__apellido').annotate(
+            total=Count('id')
+        ).order_by('-total')[:5]
+        
+        estadisticas = {
+            'total_prestamos': total_prestamos,
+            'pendientes': pendientes,
+            'entregados': entregados,
+            'devueltos': devueltos,
+            'vencidos': vencidos,
+            'areas_activas': areas_activas,
+            'usuarios_activos': usuarios_activos
+        }
 
     return render(request, "prestamos.html", {
-        "prestamos": prestamos_lista,
+        "prestamos": page_obj,
+        "prestamos_gestionar": page_obj_gestionar,
         "usuarios": usuarios_lista,
         "codigos": codigos_lista,
         "equipos": equipos_lista,
         "insumos": insumos_lista,
-        "mensaje": mensaje
+        "mensaje": mensaje,
+        "filtros_aplicados": filtros_aplicados,
+        "estadisticas": estadisticas,
+        "mostrar_estadisticas": mostrar_estadisticas,
+        "today": today,
+        "today_plus3": today_plus3,
+        "dias_restantes_dict": dias_restantes_dict,
+        "dias_restantes_dict_gestionar": dias_restantes_dict_gestionar,
+    })
+
+def exportar_prestamos_excel(prestamos_lista):
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Reporte de Préstamos"
+
+    borde = Border(
+        left=Side(style='thin'),
+        right=Side(style='thin'),
+        top=Side(style='thin'),
+        bottom=Side(style='thin')
+    )
+
+    ws.merge_cells('A1:I1')
+    celda_titulo = ws['A1']
+    celda_titulo.value = "Reporte de Préstamos"
+    celda_titulo.font = Font(size=14, bold=True)
+    celda_titulo.alignment = Alignment(horizontal="center")
+    celda_titulo.fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+
+    encabezados = ["ID", "Usuario", "RUT", "Área", "Motivo", "F. Entrega", "F. Devolución", "Estado", "Días Restantes"]
+    ws.append(encabezados)
+
+    for col_num, encabezado in enumerate(encabezados, 1):
+        celda = ws.cell(row=2, column=col_num)
+        celda.font = Font(bold=True, color="FFFFFF")
+        celda.fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
+        celda.alignment = Alignment(horizontal="center")
+        celda.border = borde
+
+    hoy = timezone.now().date()
+    fila_actual = 3
+
+    for prestamo in prestamos_lista:
+        dias_restantes = (prestamo.fechaDevolucion - hoy).days if prestamo.fechaDevolucion else 0
+        
+        ws.append([
+            prestamo.id,
+            f"{prestamo.usuario.nombre} {prestamo.usuario.apellido}",
+            prestamo.usuario.rut_usuario,
+            prestamo.areaDestino,
+            prestamo.motivo,
+            prestamo.fechaEntrega,
+            prestamo.fechaDevolucion,
+            prestamo.estado,
+            dias_restantes
+        ])
+        
+        fila = ws[fila_actual]
+        for celda in fila:
+            celda.border = borde
+            celda.alignment = Alignment(horizontal="center")
+            
+            if prestamo.estado == 'devuelto':
+                celda.fill = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")
+            elif dias_restantes < 0:
+                celda.fill = PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid")
+            elif dias_restantes <= 3:
+                celda.fill = PatternFill(start_color="FFEB9C", end_color="FFEB9C", fill_type="solid")
+        
+        fila_actual += 1
+
+    for col in ws.columns:
+        max_length = 0
+        columna = get_column_letter(col[0].column)
+        for cell in col:
+            try:
+                if cell.value:
+                    max_length = max(max_length, len(str(cell.value)))
+            except:
+                pass
+        ws.column_dimensions[columna].width = max_length + 2
+
+    fecha_actual = timezone.now().strftime("%Y-%m-%d_%H-%M")
+    nombre_archivo = f"reporte_prestamos_{fecha_actual}.xlsx"
+
+    response = HttpResponse(content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+    response['Content-Disposition'] = f'attachment; filename="{nombre_archivo}"'
+    wb.save(response)
+    return response
+
+def obtener_detalles_prestamo(request, prestamo_id):
+    prestamo = get_object_or_404(prestamos, id=prestamo_id)
+    detalles = detallePrestamo.objects.filter(prestamo=prestamo).select_related('codigo')
+    
+    detalles_data = []
+    for detalle in detalles:
+        if detalle.tipo == 'equipo':
+            equipo = equipos.objects.get(codigo_id=detalle.codigo_id)
+            detalles_data.append({
+                'tipo': 'Equipo',
+                'codigo': detalle.codigo.codigo_barras_id,
+                'nombre': equipo.modelo,
+                'cantidad': detalle.cantidad,
+                'categoria': equipo.categoria
+            })
+        elif detalle.tipo == 'insumo':
+            insumo = insumos.objects.get(codigo_id=detalle.codigo_id)
+            detalles_data.append({
+                'tipo': 'Insumo',
+                'codigo': detalle.codigo.codigo_barras_id,
+                'nombre': insumo.nombre,
+                'cantidad': detalle.cantidad,
+                'categoria': insumo.categoria
+            })
+    
+    return JsonResponse({
+        'prestamo': {
+            'id': prestamo.id,
+            'usuario': f"{prestamo.usuario.nombre} {prestamo.usuario.apellido}",
+            'rut': prestamo.usuario.rut_usuario,
+            'area': prestamo.areaDestino,
+            'motivo': prestamo.motivo,
+            'fechaEntrega': prestamo.fechaEntrega.strftime('%Y-%m-%d'),
+            'fechaDevolucion': prestamo.fechaDevolucion.strftime('%Y-%m-%d'),
+            'estado': prestamo.estado
+        },
+        'detalles': detalles_data
+    })
+
+def dashboard_prestamos(request):
+    hoy = timezone.now().date()
+    
+    total_prestamos = prestamos.objects.count()
+    activos = prestamos.objects.filter(estado__in=['pendiente', 'entregado']).count()
+    vencidos = prestamos.objects.filter(
+        fechaDevolucion__lt=hoy,
+        estado__in=['pendiente', 'entregado']
+    ).count()
+    
+    proximos_vencer = prestamos.objects.filter(
+        fechaDevolucion__range=[hoy, hoy + timedelta(days=7)],
+        estado__in=['pendiente', 'entregado']
+    ).count()
+    
+    prestamos_recientes = prestamos.objects.select_related('usuario').order_by('-id')[:5]
+    
+    areas_mas_activas = prestamos.objects.values('areaDestino').annotate(
+        total=Count('id')
+    ).order_by('-total')[:5]
+    
+    return render(request, 'dashboard_prestamos.html', {
+        'total_prestamos': total_prestamos,
+        'activos': activos,
+        'vencidos': vencidos,
+        'proximos_vencer': proximos_vencer,
+        'prestamos_recientes': prestamos_recientes,
+        'areas_mas_activas': areas_mas_activas
     })
 
 def cerrar_sesion(request):
