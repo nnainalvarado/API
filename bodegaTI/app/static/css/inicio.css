@@ -1,18 +1,49 @@
 body {
-    background-color: #1e2a38;
-    color: #f8f9fa;
+    background-color: #001f3f;
+    color: #ffffff;
     font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    margin: 0;
+    padding: 0;
+}
+.container {
+    margin-top: 2rem;
 }
 
+.top-bar {
+    background-color: #001f3f;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.dimak-logo {
+    max-height: 50px;
+    width: auto;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
 h2, nav h4 {
-    font-weight: 600;
-    color: #f8f9fa;
+    font-weight: 700;
+    font-size: 2rem;
+    color: #ffffff;
+}
+
+.grid-container {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1.5rem;
+    padding: 2rem 1rem;
+}
+
+.grid-center-row {
+    display: flex;
+    justify-content: center;
+    gap: 1.5rem;
+    padding: 2rem 1rem;
+    flex-wrap: wrap;
 }
 
 .menu-card {
     border: none;
-    border-radius: 12px;
-    background-color: #f1f3f5;
+    border-radius: 16px;
+    background-color: #ffffff;
     transition: transform 0.2s ease, box-shadow 0.2s ease;
     cursor: pointer;
 }
@@ -24,34 +55,61 @@ h2, nav h4 {
 
 .menu-card .card-body {
     padding: 30px 20px;
+    text-align: center;
 }
 
 .menu-card .card-title {
     font-size: 1.2rem;
-    color: #1e2a38;
+    color: #001f3f;
     font-weight: 600;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
 }
 
-a.text-decoration-none {
-    text-decoration: none !important;
+.menu-card .card-title i {
+    font-size: 1.6rem;
+    color: #0054a6; 
 }
 
 .btn-sm {
     font-size: 1rem;
     padding: 12px 24px;
-    background-color: #4dabf7;
+    background-color: #d8232a;
     border: none;
     color: white;
-    border-radius: 8px;
-    font-weight: 500;
+    border-radius: 12px;
+    font-weight: 600;
+    transition: all 0.2s ease-in-out;
 }
 
 .btn-sm:hover {
-    background-color: #339af0;
+    background-color: #b21c23;
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(52, 144, 220, 0.3);
+    box-shadow: 0 4px 12px rgba(216, 35, 42, 0.3);
 }
 
 .shadow {
     box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15) !important;
+}
+
+@media (max-width: 768px) {
+    .container{
+        margin-top: 1rem;
+    }
+    .grid-container {
+        padding-top: 0.5rem;
+        padding: 1rem;
+        gap: 1rem;
+    }
+
+    h2, h4 {
+        font-size: 1.2rem;
+    }
+
+    .btn-sm {
+        width: 100%;
+        margin-top: 1rem;
+    }
 }

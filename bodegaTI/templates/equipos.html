@@ -5,45 +5,67 @@
     <meta charset="UTF-8">
     <title>Administrar Equipos</title>
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.6.2/dist/css/bootstrap.min.css">
-    <link rel="stylesheet" href="{% static 'css/usuarios.css' %}">
+    <link rel="stylesheet" href="{% static 'css/base.css' %}">
 </head>
 <body class="container mt-4">
-    <a href="{% url 'inicio' %}" class="btn btn-secondary volver-atras">← Volver al Inicio</a>
-    <h2>Administrar Equipos</h2>
+    <a href="{% url 'inicio' %}" class="btn btn-secondary volver-atras mb-4">← Volver al Inicio</a>
+    <h2 class="mb-4">Administrar Equipos</h2>
 
     {% if mensaje %}
         <div class="alert alert-info">{{ mensaje }}</div>
     {% endif %}
 
     {% if not solo_lectura %}
-    <div class="form-container">
-        <form method="POST" id="crear-equipo-form">
-        {% csrf_token %}
+    <div class="border rounded p-3 mb-4">
         <h4>Ingresar Equipo</h4>
-        <input type="text" name="categoria" id="categoria" placeholder="Categoria" required maxlength="30">
-        <input type="text" name="modelo" id="modelo" placeholder="Modelo" required maxlength="30">
-        <input type="text" name="numero_serie" id="numero_serie" placeholder="Numero de Serie" required maxlength="20">
-        <textarea name="caracteristicas" id="caracteristicas" placeholder="Caracteristicas" class="form-control" required maxlength="200"></textarea>
-        <br>
-        <select id="estado" name="estado" required>
-            <option value="" disabled selected>Seleccione el Estado</option>
-            <option value="disponible">Disponible</option>
-            <option value="mantencion">En Mantencion</option>
-            <option value="noDisponible">No Disponible</option>
-        </select>
-        <br>
-        <input type="number" name="cantidad" id="cantidad" placeholder="Cantidad en Stock" required min="1" max="9999">
-        <button type="submit" name="crear" class="btn btn-primary btn-sm">Crear</button>
-    </form>
+        <form method="POST" id="crear-equipo-form">
+            {% csrf_token %}
+            <div class="form-row">
+                <div class="form-group col-md-5">
+                    <label>Categoría</label>
+                    <input type="text" name="categoria" id="categoria" class="form-control" required maxlength="30">
+                </div>
+                <div>
+                    <label>Modelo</label>
+                    <input type="text" name="modelo" id="modelo" class="form-control" required maxlength="30">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-5">
+                    <label>Caracteristicas</label>
+                    <textarea name="caracteristicas" id="caracteristicas" class="form-control" rows="2" required maxlength="200"></textarea>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-5">
+                    <label>N° Serie</label>
+                    <input type="text" name="numero_serie" id="numero_serie" class="form-control" required maxlength="20">
+                </div>
+                <div>
+                    <label>Estado</label>
+                    <select id="estado" name="estado" class="form-control" required>
+                        <option value="" disabled selected>Seleccione el Estado</option>
+                        <option value="disponible">Disponible</option>
+                        <option value="mantencion">En Mantencion</option>
+                        <option value="noDisponible">No Disponible</option>
+                    </select>
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group col-md-2">
+                    <label>Cantidad</label>
+                    <input type="number" name="cantidad" id="cantidad" class="form-control" required min="1" max="9999">
+                </div>
+            </div>
+            <button type="submit" name="crear" class="btn btn-primary btn-sm">Crear</button>
+        </form>
     </div>
 
-    <hr>
-
-    <div class="form-container">
-        <form method="POST" id="buscar-codigo-form" class="d-inline">
+    <div class="border rounded p-3 mb-4">
+        <h4>Buscar Por Codigo de Barras</h4>
+        <form method="POST" id="buscar-codigo-form" class="form-inline">
             {% csrf_token %}
-            <h4>Buscar Por Codigo de Barras</h4>
-            <input type="text" name="buscar_codigo" id="buscar_codigo" placeholder="Escriba o Escanee el Codigo de Barras" autofocus maxlength="20">
+            <input type="text" name="buscar_codigo" id="buscar_codigo" class="form-control mr-2" placeholder="Escriba o Escanee el Codigo de Barras" autofocus maxlength="20">
             <button type="submit" name="buscar" class="btn btn-info btn-sm">Buscar</button>
             {% if request.POST.buscar or mensaje %}
                 <a href="{% url 'equipo' %}" class="btn btn-secondary btn-sm ml-2">Limpiar</a>
@@ -54,86 +76,89 @@
     <hr>
     {% endif %}
 
-    <h4>Lista de Equipos</h4>
-    <table class="table table-bordered">
-        <thead>
-            <tr>
-                <th>Codigo</th>
-                <th>Categoria</th>
-                <th>Modelo</th>
-                <th>N° Serie</th>
-                <th>Caracteristicas</th>
-                <th>Estado</th>
-                <th>Cantidad</th>
-                <th>Imagen</th>
-                <th>Acciones</th>
-            </tr>
-        </thead>
-        <tbody>
-            {% for equi in equipos %}
-            {% if not solo_lectura %}
-                <form method="POST">
-                    {% csrf_token %}
-                    <tr>
-                    <td><input type="text" name="codigo" value="{{ equi.codigo.codigo_barras_id }}" readonly></td>
-                    <td><input type="text" name="categoria" value="{{ equi.categoria }}"></td>
-                    <td><input type="text" name="modelo" value="{{ equi.modelo }}"></td>
-                    <td><input type="text" name="numero_serie" value="{{ equi.numeroSerie }}" readonly></td>
-                    <td><input type="text" name="caracteristicas" value="{{ equi.caracteristicas }}"></td>
-                    <td>
-                        <select name="estado" class="form-control">
-                            <option value="disponible" {% if equi.estado == "disponible" %}selected{% endif %}>Disponible</option>
-                            <option value="mantencion" {% if equi.estado == "mantencion" %}selected{% endif %}>En Mantencion</option>
-                            <option value="noDisponible" {% if equi.estado == "noDisponible" %}selected{% endif %}>No Disponible</option>
-                        </select>
-                    </td>
-                    <td><input type="number" name="cantidad" value="{{ equi.cantidad }}" min="0"></td>
-                    <td>
-                        {% if equi.codigo.imagen %}
-                        <img src="{{ equi.codigo.imagen.url }}" alt="Imagen del Equipo" class="img-thumbnail" style="max-width: 100px;">
-                        {% else %}
-                        <span>No hay imagen</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        <input type="hidden" name="id_equipo" value="{{ equi.id }}">
-                        <button type="submit" name="actualizar" value="{{ equi.id }}" class="btn btn-warning btn-sm">Actualizar</button>
-                        {% if equi.estado == 'disponible' %}
-                        <button type="submit" name="cambiarEstado" class="btn btn-danger btn-sm">Deshabilitar</button>
-                        {% else %}
-                        <button type="submit" name="cambiarEstado" class="btn btn-success btn-sm">Habilitar</button>
-                        {% endif %}
-
-                        {% if equi.estado != "mantencion" %}
-                        <button type="submit" name="mantencion" class="btn btn-danger btn-sm">Mantencion</button>
-                        {% endif %}
-                        <button type="button" class="btn btn-info btn-sm mt-1" data-toggle="modal" data-target="#modalStock{{ equi.id }}">Actualizar Stock</button>
-                    </td>
-                    </tr>
-                </form>
-            {% else %}
+    <h4 class="mt-4">Lista de Equipos</h4>
+    <div class="table-responsive">
+        <table class="table table-bordered table-striped mt-3">
+            <thead>
                 <tr>
-                    <td>{{ equi.codigo.codigo_barras_id }}</td>
-                    <td>{{ equi.categoria }}</td>
-                    <td>{{ equi.modelo }}</td>
-                    <td>{{ equi.numeroSerie }}</td>
-                    <td>{{ equi.caracteristicas }}</td>
-                    <td>{{ equi.cantidad }}</td>
-                    <td>{{ equi.estado }}</td>
-                    <td>
-                        {% if equi.codigo.imagen %}
-                            <img src="{{ equi.codigo.imagen.url }}" alt="Imagen del Equipo" class="img-thumbnail" style="max-width: 100px;">
-                        {% else %}
-                            <span>No hay imagen</span>
-                        {% endif %}
-                    </td>
-                    <td><span class="text-muted">Solo lectura</span></td>
+                    <th>Codigo</th>
+                    <th>Categoria</th>
+                    <th>Modelo</th>
+                    <th>N° Serie</th>
+                    <th>Caracteristicas</th>
+                    <th>Estado</th>
+                    <th>Cantidad</th>
+                    <th>Imagen</th>
+                    <th>Acciones</th>
                 </tr>
-            {% endif %}
-            {% endfor %}
-        </tbody>        
-    </table>
+            </thead>
+            <tbody>
+                {% for equi in equipos %}
+                {% if not solo_lectura %}
+                    <form method="POST">
+                        {% csrf_token %}
+                        <tr>
+                        <td><input type="text" name="codigo" value="{{ equi.codigo.codigo_barras_id }}" readonly></td>
+                        <td><input type="text" name="categoria" value="{{ equi.categoria }}"></td>
+                        <td><input type="text" name="modelo" value="{{ equi.modelo }}"></td>
+                        <td><input type="text" name="numero_serie" value="{{ equi.numeroSerie }}" readonly></td>
+                        <td><input type="text" name="caracteristicas" value="{{ equi.caracteristicas }}"></td>
+                        <td>
+                            <select name="estado" class="form-control">
+                                <option value="disponible" {% if equi.estado == "disponible" %}selected{% endif %}>Disponible</option>
+                                <option value="mantencion" {% if equi.estado == "mantencion" %}selected{% endif %}>En Mantencion</option>
+                                <option value="noDisponible" {% if equi.estado == "noDisponible" %}selected{% endif %}>No Disponible</option>
+                            </select>
+                        </td>
+                        <td><input type="number" name="cantidad" value="{{ equi.cantidad }}" min="0"></td>
+                        <td>
+                            {% if equi.codigo.imagen %}
+                            <img src="{{ equi.codigo.imagen.url }}" alt="Imagen del Equipo" class="img-thumbnail" style="max-width: 100px;">
+                            {% else %}
+                            <span>No hay imagen</span>
+                            {% endif %}
+                        </td>
+                        <td>
+                            <input type="hidden" name="id_equipo" value="{{ equi.id }}">
+                            <button type="submit" name="actualizar" value="{{ equi.id }}" class="btn btn-warning btn-sm">Actualizar</button>
+                            {% if equi.estado == 'disponible' %}
+                            <button type="submit" name="cambiarEstado" class="btn btn-danger btn-sm">Deshabilitar</button>
+                            {% else %}
+                            <button type="submit" name="cambiarEstado" class="btn btn-success btn-sm">Habilitar</button>
+                            {% endif %}
 
+                            {% if equi.estado != "mantencion" %}
+                            <button type="submit" name="mantencion" class="btn btn-danger btn-sm">Mantencion</button>
+                            {% endif %}
+                            <button type="button" class="btn btn-info btn-sm mt-1" data-toggle="modal" data-target="#modalStock{{ equi.id }}">Actualizar Stock</button>
+                        </td>
+                        </tr>
+                    </form>
+                {% else %}
+                    <tr>
+                        <td>{{ equi.codigo.codigo_barras_id }}</td>
+                        <td>{{ equi.categoria }}</td>
+                        <td>{{ equi.modelo }}</td>
+                        <td>{{ equi.numeroSerie }}</td>
+                        <td>{{ equi.caracteristicas }}</td>
+                        <td>{{ equi.cantidad }}</td>
+                        <td>{{ equi.estado }}</td>
+                        <td>
+                            {% if equi.codigo.imagen %}
+                                <img src="{{ equi.codigo.imagen.url }}" alt="Imagen del Equipo" class="img-thumbnail" style="max-width: 100px;">
+                            {% else %}
+                                <span>No hay imagen</span>
+                            {% endif %}
+                        </td>
+                        <td><span class="text-muted">Solo lectura</span></td>
+                    </tr>
+                {% endif %}
+                {% endfor %}
+            </tbody>        
+        </table>
+
+    </div>
+    
     {% if not solo_lectura %}
     {% for equi in equipos %}
     <div class="modal fade" id="modalStock{{ equi.id }}" tabindex="-1" role="dialog" aria-labelledby="modalLabel{{ equi.id }}" aria-hidden="true">

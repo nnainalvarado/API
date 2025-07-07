@@ -47,7 +47,6 @@
                 </div>
             {% endif %}
 
-            {# --- PESTAÑAS --- #}
             {% if not solo_lectura %}
                 <ul class="nav nav-tabs" id="prestamosTabs" role="tablist">
                     <li class="nav-item">
@@ -76,7 +75,6 @@
                 </ul>
             {% endif %}
 
-            {# --- CONTENIDO DE PESTAÑAS --- #}
             <div class="tab-content">
                 {% if not solo_lectura %}
                     <div class="tab-pane fade{% if not mensaje %} show active{% endif %}" id="crear" role="tabpanel">
@@ -368,9 +366,6 @@
                                             </td>
                                             <td>
                                                 <div class="btn-group" role="group">
-                                                    <!-- <button type="button" class="btn btn-info btn-sm" onclick="verDetalles({{ p.id }})" title="Ver detalles">
-                                                        <i class="fas fa-eye"></i>
-                                                    </button> -->
                                                     {% if p.estado != 'devuelto' %}
                                                         <button type="button" class="btn btn-warning btn-sm" onclick="editarPrestamo({{ p.id }})" title="Editar">
                                                             <i class="fas fa-edit"></i>
@@ -479,9 +474,6 @@
                                             </td>
                                             <td>
                                                 <div class="btn-group" role="group">
-                                                    <!-- <button type="button" class="btn btn-info btn-sm" onclick="verDetalles({{ p.id }})" title="Ver detalles">
-                                                        <i class="fas fa-eye"></i>
-                                                    </button> -->
                                                     {% if p.estado != 'devuelto' %}
                                                         <button type="button" class="btn btn-warning btn-sm" onclick="editarPrestamo({{ p.id }})" title="Editar">
                                                             <i class="fas fa-edit"></i>
@@ -707,9 +699,6 @@
                                             </td>
                                             <td>
                                                 <div class="btn-group" role="group">
-                                                    <!-- <button type="button" class="btn btn-info btn-sm" onclick="verDetalles({{ p.id }})" title="Ver detalles">
-                                                        <i class="fas fa-eye"></i>
-                                                    </button> -->
                                                     {% if p.estado != 'devuelto' %}
                                                         <button type="button" class="btn btn-warning btn-sm" onclick="editarPrestamo({{ p.id }})" title="Editar">
                                                             <i class="fas fa-edit"></i>
@@ -844,21 +833,6 @@
         </div>
     </div>
 
-    <!-- <div class="modal fade" id="modalDetalles" tabindex="-1" role="dialog">
-        <div class="modal-dialog modal-lg" role="document">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" style="color: black;"><i class="fas fa-info-circle"></i> Detalles del Préstamo</h5>
-                    <button type="button" class="close" data-dismiss="modal" style="color: black;">
-                        <span style="color: black;">&times;</span>
-                    </button>
-                </div>
-                <div class="modal-body" id="detallesContent">
-                </div>
-            </div>
-        </div>
-    </div> -->
-
     <div class="modal fade" id="modalEditar" tabindex="-1" role="dialog">
         <div class="modal-dialog" role="document">
             <div class="modal-content">
@@ -897,7 +871,6 @@
     <script src="{% static 'js/prestamos.js' %}"></script>
 </body>
 <script>
-// prestamos.js
 
 document.addEventListener('DOMContentLoaded', function() {
   const editarForm = document.getElementById('editarForm');
@@ -911,7 +884,6 @@ document.addEventListener('DOMContentLoaded', function() {
       const fechaDevolucion = fechaDevolucionInput.value.trim();
       const diasExtension = diasExtensionInput.value.trim();
 
-      // Validar fecha
       if (!fechaDevolucion) {
         showError(fechaDevolucionInput, 'La fecha de devolución es obligatoria.');
         e.preventDefault();
@@ -926,14 +898,13 @@ document.addEventListener('DOMContentLoaded', function() {
       }
 
       const hoy = new Date();
-      hoy.setHours(0,0,0,0); // solo fecha
+      hoy.setHours(0,0,0,0);
       if (fechaDevolucionDate < hoy) {
         showError(fechaDevolucionInput, 'La fecha de devolución no puede ser anterior a hoy.');
         e.preventDefault();
         return false;
       }
 
-      // Validar días extensión
       if (diasExtension === '') {
         showError(diasExtensionInput, 'Debe indicar los días para extender o poner 0.');
         e.preventDefault();
@@ -953,8 +924,6 @@ document.addEventListener('DOMContentLoaded', function() {
         return false;
       }
 
-      // Validar coherencia entre fecha y días extensión
-      // (Opcional: Si pusieron días > 0, la fecha debe ser al menos hoy + días)
       if (diasExtensionNum > 0) {
         const fechaMinima = new Date();
         fechaMinima.setDate(hoy.getDate() + diasExtensionNum);
@@ -965,12 +934,10 @@ document.addEventListener('DOMContentLoaded', function() {
         }
       }
 
-      // Si todo ok, deja enviar
       return true;
     });
   }
 
-  // Limpiar errores anteriores
   function clearValidationErrors() {
     const errorElems = document.querySelectorAll('.validation-error');
     errorElems.forEach(elem => elem.remove());
@@ -979,7 +946,6 @@ document.addEventListener('DOMContentLoaded', function() {
     });
   }
 
-  // Mostrar mensaje de error debajo del input
   function showError(input, message) {
     if (!input) return;
     input.classList.add('is-invalid');
@@ -991,21 +957,11 @@ document.addEventListener('DOMContentLoaded', function() {
     }
   }
 
-  // Limpiar contenido modal detalles al cerrar
   $('#modalDetalles').on('hidden.bs.modal', function () {
     document.getElementById('detallesContent').innerHTML = '';
   });
 });
 
-// Función para abrir modal detalles y cargar datos (placeholder)
-// function verDetalles(id) {
-//   $('#modalDetalles').modal('show');
-//   const detallesDiv = document.getElementById('detallesContent');
-//   detallesDiv.innerHTML = '<p>Cargando detalles del préstamo #' + id + '...</p>';
-//   // Aquí iría fetch/ajax para datos reales
-// }
-
-// Función para abrir modal edición y preparar formulario
 function editarPrestamo(id) {
   $('#modalEditar').modal('show');
   document.getElementById('editarPrestamoId').value = id;
