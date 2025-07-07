@@ -927,14 +927,14 @@ def exportar_prestamos_excel(prestamos_lista, solo_lectura=False):
         bottom=Side(style='thin')
     )
 
-    ws.merge_cells('A1:I1')
+    ws.merge_cells('A1:H1')
     celda_titulo = ws['A1']
     celda_titulo.value = "Reporte de Préstamos"
     celda_titulo.font = Font(size=14, bold=True)
     celda_titulo.alignment = Alignment(horizontal="center")
     celda_titulo.fill = PatternFill(start_color="4472C4", end_color="4472C4", fill_type="solid")
 
-    encabezados = ["ID", "Usuario", "RUT", "Área", "Motivo", "F. Entrega", "F. Devolución", "Estado", "Días Restantes"]
+    encabezados = ["ID", "Usuario", "RUT", "Área", "Motivo", "F. Entrega", "F. Devolución", "Estado"]
     ws.append(encabezados)
 
     for col_num, encabezado in enumerate(encabezados, 1):
@@ -949,8 +949,8 @@ def exportar_prestamos_excel(prestamos_lista, solo_lectura=False):
 
     for prestamo in prestamos_lista:
         dias_restantes = (prestamo.fechaDevolucion - hoy).days if prestamo.fechaDevolucion else 0
-        
-        ws.append([
+
+        valores = [
             prestamo.id,
             f"{prestamo.usuario.nombre} {prestamo.usuario.apellido}",
             prestamo.usuario.rut_usuario,
@@ -959,22 +959,22 @@ def exportar_prestamos_excel(prestamos_lista, solo_lectura=False):
             prestamo.fechaEntrega,
             prestamo.fechaDevolucion,
             prestamo.estado,
-            dias_restantes
-        ])
-        
-        fila = ws[fila_actual]
-        for celda in fila:
+        ]
+
+        for col_num, valor in enumerate(valores, 1):
+            celda = ws.cell(row=fila_actual, column=col_num, value=valor)
             celda.border = borde
             celda.alignment = Alignment(horizontal="center")
-            
+
             if prestamo.estado == 'devuelto':
                 celda.fill = PatternFill(start_color="C6EFCE", end_color="C6EFCE", fill_type="solid")
             elif dias_restantes < 0:
                 celda.fill = PatternFill(start_color="FFC7CE", end_color="FFC7CE", fill_type="solid")
             elif dias_restantes <= 3:
                 celda.fill = PatternFill(start_color="FFEB9C", end_color="FFEB9C", fill_type="solid")
-        
+
         fila_actual += 1
+
 
     for col in ws.columns:
         max_length = 0

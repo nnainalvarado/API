@@ -453,7 +453,6 @@
                                         <th>F. Entrega</th>
                                         <th>F. Devolución</th>
                                         <th>Estado</th>
-                                        <th>Días</th>
                                         <th>Acciones</th>
                                     </tr>
                                 </thead>
@@ -477,35 +476,6 @@
                                                 <span class="badge {% if p.estado == 'pendiente' %}badge-warning{% elif p.estado == 'entregado' %}badge-info{% else %}badge-success{% endif %}">
                                                     {{ p.estado|title }}
                                                 </span>
-                                            </td>
-                                            <td>
-                                                {% with dias=dias_restantes_dict_gestionar.p.id %}
-                                                    {% if p.estado == 'devuelto' %}
-                                                        {% if dias < 0 %}
-                                                            <span class="text-danger">
-                                                                Entregado ({{ dias|add:"0"|divisibleby:"-1"|yesno:"-" }}{{ dias|floatformat:"0"|slice:"1:" }} días tarde)
-                                                            </span>
-                                                        {% elif dias == 0 %}
-                                                            <span class="text-success">Entregado (a tiempo, 0 días tarde)</span>
-                                                        {% else %}
-                                                            <span class="text-success">
-                                                                Entregado ({{ dias|floatformat:"0" }} días antes)
-                                                            </span>
-                                                        {% endif %}
-                                                    {% else %}
-                                                        {% if dias < 0 %}
-                                                            <span class="text-danger">
-                                                                Atrasado ({{ dias|add:"0"|divisibleby:"-1"|yesno:"-" }}{{ dias|floatformat:"0"|slice:"1:" }} días)
-                                                            </span>
-                                                        {% elif dias == 0 %}
-                                                            <span class="text-warning">Se entrega hoy (0 días)</span>
-                                                        {% elif dias == 1 %}
-                                                            <span class="text-success">Se entrega en 1 día</span>
-                                                        {% else %}
-                                                            <span class="text-success">Se entrega en {{ dias|floatformat:"0" }} días</span>
-                                                        {% endif %}
-                                                    {% endif %}
-                                                {% endwith %}
                                             </td>
                                             <td>
                                                 <div class="btn-group" role="group">
