@@ -504,7 +504,7 @@ def exportarStock(request, solo_lectura=False):
         bottom=Side(style='thin')
     )
 
-    ws.merge_cells('A1:E1')
+    ws.merge_cells('A1:F1')
     celda_titulo = ws['A1']
     celda_titulo.value = "Reporte General de Stock"
     celda_titulo.font = Font(size=14, bold=True)
