@@ -55,6 +55,12 @@
                     </select>
                 </div>
             </div>
+            <div class="form-row">
+                <div class="form-group col-md-5">
+                    <label>Contraseña</label>
+                    <input type="password" name="contraseña" id="contraseña" class="form-control" required maxlength="128">
+                </div>
+            </div>
             <button type="submit" name="crear" class="btn btn-primary btn-sm">Crear</button>
         </form>
     </div>
@@ -97,6 +103,7 @@
                             <input type="text" name="telefono" class="telefono-input" value="{{ usuario.telefono|stringformat:"s" }}" maxlength="15" pattern="^\d \d{4} \d{4}$">
                         </td>
                         <td><input type="text" name="rol" value="{{ usuario.rol.nombre }}" readonly></td>
+                        <td><input type="password" name="nueva_contraseña" value="{{ usuario.contraseña }}" maxlength="128"></td>
                         <td>{{ usuario.estado|yesno:"Activo,Desactivo" }}</td>
                         <td>
                             <input type="hidden" name="id_usuario" value="{{ usuario.id }}">
@@ -135,22 +142,34 @@
         return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo);
     }
 
-    function validarRutChileno(rutCompleto) {
-        rutCompleto = rutCompleto.replace(/\./g, '').replace(/-/g, '').toUpperCase();
-        if (!/^[0-9]+[-|‐]{1}[0-9K]{1}$/.test(rutCompleto))
-            return false;
-        var tmp = rutCompleto.split('-');
-        var digv = tmp[1];
-        var rut = tmp[0];
-        var suma = 0;
-        var mul = 2;
-        for (var i = rut.length - 1; i >= 0; i--) {
-            suma += parseInt(rut.charAt(i)) * mul;
-            mul = mul == 7 ? 2 : mul + 1;
+    function validarRutChileno(rut) {
+        rut = rut.replace(/\./g, '').replace(/-/g, '').toUpperCase();
+
+        if (rut.length < 8) return false;
+
+        const cuerpo = rut.slice(0, -1);
+        const dvIngresado = rut.slice(-1);
+
+        let suma = 0;
+        let multiplo = 2;
+
+        for (let i = cuerpo.length - 1; i >= 0; i--) {
+            suma += parseInt(cuerpo.charAt(i)) * multiplo;
+            multiplo = multiplo < 7 ? multiplo + 1 : 2;
         }
-        var res = suma % 11;
-        var dv = res == 1 ? 'K' : res == 0 ? '0' : (11 - res).toString();
-        return dv == digv;
+
+        const dvEsperado = 11 - (suma % 11);
+        let dvFinal = '';
+
+        if (dvEsperado === 11) {
+            dvFinal = '0';
+        } else if (dvEsperado === 10) {
+            dvFinal = 'K';
+        } else {
+            dvFinal = dvEsperado.toString();
+        }
+
+        return dvFinal === dvIngresado;
     }
 
     document.getElementById('crear-usuario-form').onsubmit = function() {
@@ -367,6 +386,17 @@
             if (val.length > 5) formatted += ' ' + val.slice(5, 9);
             e.target.value = formatted.trim();
         });
+    });
+
+    form.addEventListener('submit', function (e) {
+        const rutInput = document.getElementById('rut_usuario');
+        const rut = rutInput.value;
+
+        if (!validarRutChileno(rut)) {
+            e.preventDefault();
+            alert('El RUT ingresado no es válido');
+            return;
+        }
     });
     </script>
 </body>

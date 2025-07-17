@@ -10,7 +10,7 @@ import random
 import string
 from django.core.mail import send_mail
 from django.shortcuts import render
-from django.contrib.auth.models import User, Group
+from django.contrib.auth.models import User, Group, make_password
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db import transaction
@@ -113,7 +113,9 @@ def administrar_usuarios(request, solo_lectura=False):
             apellido = request.POST.get("apellido")
             correo = request.POST.get("correo")
             telefono = request.POST.get("telefono")
-            rol_id = request.POST.get("rol")   
+            rol_id = request.POST.get("rol")
+            contraseña=request.POST.get("contraseña")
+
             if usuarios.objects.filter(rut_usuario=rut).exists():
                 mensaje = "El usuario ya existe."
             else:
@@ -124,7 +126,8 @@ def administrar_usuarios(request, solo_lectura=False):
                     correo=correo,
                     telefono=telefono,
                     rol= rol.objects.get(id=rol_id),
-                    estado=True
+                    estado=True,
+                    contraseña= make_password(contraseña)
                 )
                 mensaje = "Usuario creado exitosamente."
 
@@ -141,6 +144,11 @@ def administrar_usuarios(request, solo_lectura=False):
                 usuario.apellido = request.POST.get("apellido")
                 usuario.correo = request.POST.get("correo")
                 usuario.telefono = request.POST.get("telefono")
+
+                nueva_contraseña = request.POST.get("contraseña")
+                if nueva_contraseña:
+                    usuario.contraseña=make_password(nueva_contraseña)
+                    
                 usuario.save()
                 mensaje = "Usuario actualizado exitosamente."
             except usuarios.DoesNotExist:
@@ -168,6 +176,7 @@ def login(request):
             if user.check_password(password):
                 request.session['usuario_id'] = user.id
                 request.session['usuario_nombre'] = user.nombre
+                request.session['usuario_permiso'] = user.rol.permisos.strip()
                 return redirect('inicio')
             else:
                 raise ValueError("Contraseña inválida")
