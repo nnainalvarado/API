@@ -127,3 +127,8 @@ class detallePrestamo(models.Model):
 
     class Meta:
         db_table="detallePrestamos"
+    codigo= models.ForeignKey(codigoBarras, on_delete=models.CASCADE)
+    cantidad = models.IntegerField()
+
+    class Meta:
+        db_table="detallePrestamos"
